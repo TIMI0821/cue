@@ -67,7 +67,7 @@ test "eval: forward references, cycle detection, comprehensions, and stdlib" {
     #|a: b + 5
     #|b: 10
     #|nums: [1, 2, 3, 4]
-    #|evens: [for x in nums if (x mod 2) == 0 { x * 10 }]
+    #|evens: [for x in nums if mod(x, 2) == 0 { x * 10 }]
     #|total: list.Sum(evens)
     #|greeting: strings.ToUpper("hello cue")
     #|
@@ -89,10 +89,7 @@ test "eval: forward references, cycle detection, comprehensions, and stdlib" {
     VStruct(root) => {
       assert_eq(root.get_field("a").unwrap().value, VInt(15L))
       assert_eq(root.get_field("total").unwrap().value, VInt(60L))
-      assert_eq(
-        root.get_field("greeting").unwrap().value,
-        VString("HELLO CUE"),
-      )
+      assert_eq(root.get_field("greeting").unwrap().value, VString("HELLO CUE"))
       assert_eq(root.get_field("replicas").unwrap().value, VInt(3L))
       match root.get_field("services").unwrap().value {
         VStruct(svcs) => {

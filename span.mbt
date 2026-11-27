@@ -2,23 +2,23 @@
 /// Source location in a CUE document (1-based line and column, 0-based char offset).
 #derive(Eq, Debug)
 pub(all) struct Position {
-  offset : Int
-  line : Int
-  column : Int
+  offset : Int32
+  line : Int32
+  column : Int32
 }
 
 ///|
-pub fn Position::new(offset : Int, line : Int, column : Int) -> Position {
-  { offset, line, column }
+pub fn Position::new(offset : Int32, line : Int32, column : Int32) -> Position {
+  { offset, line, column, }
 }
 
 ///|
 pub fn Position::zero() -> Position {
-  { offset: 0, line: 1, column: 1 }
+  { offset: 0, line: 1, column: 1, }
 }
 
 ///|
-pub impl Show for Position with output(self, logger) {
+pub impl Show for Position with fn output(self, logger) {
   logger.write_string("\{self.line}:\{self.column}")
 }
 
@@ -32,12 +32,12 @@ pub(all) struct Span {
 
 ///|
 pub fn Span::new(start : Position, end : Position) -> Span {
-  { start, end }
+  { start, end, }
 }
 
 ///|
 pub fn Span::zero() -> Span {
-  { start: Position::zero(), end: Position::zero() }
+  { start: Position::zero(), end: Position::zero(), }
 }
 
 ///|
@@ -52,11 +52,11 @@ pub fn Span::merge(self : Span, other : Span) -> Span {
   } else {
     other.end
   }
-  { start, end }
+  { start, end, }
 }
 
 ///|
-pub impl Show for Span with output(self, logger) {
+pub impl Show for Span with fn output(self, logger) {
   logger.write_string("\{self.start}-\{self.end}")
 }
 
@@ -79,7 +79,7 @@ pub(all) enum ErrorKind {
 }
 
 ///|
-pub impl Show for ErrorKind with output(self, logger) {
+pub impl Show for ErrorKind with fn output(self, logger) {
   let s = match self {
     LexError => "lex error"
     ParseError => "parse error"
@@ -105,7 +105,7 @@ pub(all) suberror CueError {
     kind~ : ErrorKind,
     message~ : String,
     path~ : Array[String],
-    span~ : Span?
+    span~ : Span?,
   )
 }
 
@@ -113,14 +113,17 @@ pub(all) suberror CueError {
 pub fn CueError::new(
   kind : ErrorKind,
   message : String,
-  path? : Array[String] = [],
-  span? : Span? = None,
+  path~ : Array[String] = [],
+  span~ : Span? = None,
 ) -> CueError {
   CueError(kind~, message~, path~, span~)
 }
 
 ///|
-pub fn CueError::with_path_prefix(self : CueError, segment : String) -> CueError {
+pub fn CueError::with_path_prefix(
+  self : CueError,
+  segment : String,
+) -> CueError {
   match self {
     CueError(kind~, message~, path~, span~) => {
       let next : Array[String] = [segment]
@@ -149,7 +152,7 @@ pub fn CueError::format_path(path : Array[String]) -> String {
 }
 
 ///|
-pub impl Show for CueError with output(self, logger) {
+pub impl Show for CueError with fn output(self, logger) {
   match self {
     CueError(kind~, message~, path~, span~) => {
       if !path.is_empty() {
@@ -163,4 +166,9 @@ pub impl Show for CueError with output(self, logger) {
       }
     }
   }
+}
+
+///|
+pub fn CueError::to_string(self : CueError) -> String {
+  Show::to_string(self)
 }

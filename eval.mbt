@@ -53,7 +53,7 @@ priv struct Scope {
 
 ///|
 fn Scope::new(parent : Scope?, imports : Map[String, String]) -> Scope {
-  { parent, imports, lets: Map([]), fields: Map([]), field_order: [] }
+  { parent, imports, lets: Map([]), fields: Map([]), field_order: [], }
 }
 
 ///|
@@ -111,7 +111,7 @@ pub fn eval_files(files : Array[File]) -> Value {
   let root_parent = Scope::new(None, imports)
   let sources : Array[RawStructSource] = []
   for f in files {
-    sources.push({ decls: f.decls, scope: root_parent, is_closed: false })
+    sources.push({ decls: f.decls, scope: root_parent, is_closed: false, })
   }
   eval_struct_sources(sources, false)
 }
@@ -137,7 +137,7 @@ fn try_collect_struct_sources(
 ) -> Bool {
   match expr {
     StructExpr(decls, _) => {
-      out.push({ decls, scope, is_closed: in_definition })
+      out.push({ decls, scope, is_closed: in_definition, })
       true
     }
     IdentExpr(name, _) =>
@@ -171,7 +171,7 @@ fn try_collect_struct_sources(
       let sub : Array[RawStructSource] = []
       if try_collect_struct_sources(arg, scope, true, sub) {
         for s in sub {
-          out.push({ ..s, is_closed: true })
+          out.push({ ..s, is_closed: true, })
         }
         true
       } else {
@@ -264,7 +264,7 @@ fn eval_struct_sources(
   let vscope = Scope::new(parent_scope, Map([]))
 
   let pending_embeds : Array[(Expr, Scope, Bool)] = []
-  let pending_patterns : Array[(Expr, Expr, Scope, Int)] = [] // (label_pat, val_expr, scope, group_idx)
+  let pending_patterns : Array[(Expr, Expr, Scope, Int32)] = [] // (label_pat, val_expr, scope, group_idx)
   let pending_dynamic : Array[(Expr, FieldConstraint, Expr, Scope, Bool)] = []
   let pending_comps : Array[(Array[Clause], Array[Decl], Scope, Bool)] = []
 
@@ -359,13 +359,7 @@ fn eval_struct_sources(
     let (clauses, body_decls, decl_scope, in_def) = comp
     let comp_scope = make_child_scope(vscope, decl_scope)
     let err = expand_field_comprehension(
-      clauses,
-      0,
-      comp_scope,
-      body_decls,
-      vscope,
-      in_def,
-      group_allowed_names,
+      clauses, 0, comp_scope, body_decls, vscope, in_def, group_allowed_names,
     )
     match err {
       Some(b) => return b
@@ -380,7 +374,7 @@ fn eval_struct_sources(
     let eval_scope = make_child_scope(vscope, decl_scope)
     let pat_val = eval_expr(pat_expr, eval_scope)
     let rhs_val = eval_expr(val_expr, eval_scope)
-    let pc : PatternConstraint = { label_pattern: pat_val, value: rhs_val }
+    let pc : PatternConstraint = { label_pattern: pat_val, value: rhs_val, }
     all_patterns.push(pc)
     if g_idx >= 0 && g_idx < group_patterns.length() {
       group_patterns[g_idx].push(pc)
@@ -473,10 +467,10 @@ fn register_decls_into_vertex(
   decl_scope : Scope,
   vscope : Scope,
   in_definition : Bool,
-  g_idx : Int,
+  g_idx : Int32,
   allowed : Array[String],
   pending_embeds : Array[(Expr, Scope, Bool)],
-  pending_patterns : Array[(Expr, Expr, Scope, Int)],
+  pending_patterns : Array[(Expr, Expr, Scope, Int32)],
   pending_dynamic : Array[(Expr, FieldConstraint, Expr, Scope, Bool)],
   pending_comps : Array[(Array[Clause], Array[Decl], Scope, Bool)],
   on_ellipsis : () -> Unit,
@@ -486,11 +480,7 @@ fn register_decls_into_vertex(
     match decl {
       EllipsisDecl(_) => on_ellipsis()
       LetDecl(name, expr, _) =>
-        vscope.lets.set(name, {
-          expr,
-          scope: decl_scope,
-          state: Unevaluated,
-        })
+        vscope.lets.set(name, { expr, scope: decl_scope, state: Unevaluated, })
       FieldDecl(field) =>
         match field.label {
           IdentLabel(name) | StringLabel(name) => {
@@ -506,7 +496,13 @@ fn register_decls_into_vertex(
           }
           DynamicLabel(lbl_expr) =>
             pending_dynamic.push(
-              (lbl_expr, field.constraint, field.value, decl_scope, in_definition),
+              (
+                lbl_expr,
+                field.constraint,
+                field.value,
+                decl_scope,
+                in_definition,
+              ),
             )
           PatternLabel(pat_expr) =>
             pending_patterns.push((pat_expr, field.value, decl_scope, g_idx))
@@ -517,7 +513,9 @@ fn register_decls_into_vertex(
         // Try statically inlining embedded struct/definition into THIS conjunct group
         // so `{ #Def, extra: 1 }` unites `#Def`'s allowed fields with `extra`!
         let emb_sources : Array[RawStructSource] = []
-        if try_collect_struct_sources(expr, decl_scope, in_definition, emb_sources) {
+        if try_collect_struct_sources(
+            expr, decl_scope, in_definition, emb_sources,
+          ) {
           for es in emb_sources {
             if es.is_closed {
               on_closed()
@@ -580,11 +578,7 @@ fn eval_field_cell(cell : FieldCell, vscope : Scope) -> Value {
   // Check if ALL entries are struct-producing so we can merge them into ONE unified StructVertex!
   let struct_sources : Array[RawStructSource] = []
   let mut all_structs = !cell.entries.is_empty()
-  let mut any_def = cell.is_definition
   for entry in cell.entries {
-    if entry.in_definition {
-      any_def = true
-    }
     let eval_scope = make_child_scope(vscope, entry.scope)
     if !try_collect_struct_sources(
         entry.expr,
@@ -598,7 +592,7 @@ fn eval_field_cell(cell : FieldCell, vscope : Scope) -> Value {
   }
 
   let val : Value = if all_structs && !struct_sources.is_empty() {
-    eval_struct_sources(struct_sources, any_def)
+    eval_struct_sources(struct_sources, cell.is_definition)
   } else {
     let mut acc : Value = VTop
     for entry in cell.entries {
@@ -636,7 +630,7 @@ fn eval_let_cell(cell : LetCell, vscope : Scope) -> Value {
 ///|
 fn expand_field_comprehension(
   clauses : Array[Clause],
-  idx : Int,
+  idx : Int32,
   scope : Scope,
   body_decls : Array[Decl],
   target_vscope : Scope,
@@ -685,10 +679,14 @@ fn expand_field_comprehension(
                   g.push(name)
                 }
               }
-              let cell = ensure_field_cell(target_vscope, name, field.constraint)
+              let cell = ensure_field_cell(
+                target_vscope,
+                name,
+                field.constraint,
+              )
               match cell.state {
                 Evaluated(prev) => cell.state = Evaluated(unify(prev, val))
-                _ => {
+                _ =>
                   // Wrap evaluated value as a literal-like expression via direct pre-evaluation:
                   // evaluate existing entries first if needed, or store via closure
                   if cell.entries.is_empty() {
@@ -697,7 +695,6 @@ fn expand_field_comprehension(
                     let prev = eval_field_cell(cell, target_vscope)
                     cell.state = Evaluated(unify(prev, val))
                   }
-                }
               }
             }
           }
@@ -712,11 +709,7 @@ fn expand_field_comprehension(
           }
         LetDecl(name, expr, _) => {
           let v = eval_expr(expr, scope)
-          scope.lets.set(name, {
-            expr,
-            scope,
-            state: Evaluated(v),
-          })
+          scope.lets.set(name, { expr, scope, state: Evaluated(v), })
         }
         _ => ()
       }
@@ -751,11 +744,7 @@ fn expand_field_comprehension(
     LetClause(name~, expr~, span=_) => {
       let next_scope = Scope::new(Some(scope), Map([]))
       let v = eval_expr(expr, scope)
-      next_scope.lets.set(name, {
-        expr,
-        scope,
-        state: Evaluated(v),
-      })
+      next_scope.lets.set(name, { expr, scope, state: Evaluated(v), })
       expand_field_comprehension(
         clauses,
         idx + 1,
@@ -863,7 +852,7 @@ fn expand_field_comprehension(
 ///|
 fn expand_list_comprehension(
   clauses : Array[Clause],
-  idx : Int,
+  idx : Int32,
   scope : Scope,
   body : Expr,
   out : Array[Value],
@@ -891,11 +880,7 @@ fn expand_list_comprehension(
     LetClause(name~, expr~, span=_) => {
       let next_scope = Scope::new(Some(scope), Map([]))
       let v = eval_expr(expr, scope)
-      next_scope.lets.set(name, {
-        expr,
-        scope,
-        state: Evaluated(v),
-      })
+      next_scope.lets.set(name, { expr, scope, state: Evaluated(v), })
       expand_list_comprehension(clauses, idx + 1, next_scope, body, out)
     }
     ForClause(key~, val~, source~, span~) => {
@@ -923,13 +908,7 @@ fn expand_list_comprehension(
               })
             }
             match
-              expand_list_comprehension(
-                clauses,
-                idx + 1,
-                iter_scope,
-                body,
-                out,
-              ) {
+              expand_list_comprehension(clauses, idx + 1, iter_scope, body, out) {
               Some(b) => return Some(b)
               None => ()
             }
@@ -961,13 +940,7 @@ fn expand_list_comprehension(
               })
             }
             match
-              expand_list_comprehension(
-                clauses,
-                idx + 1,
-                iter_scope,
-                body,
-                out,
-              ) {
+              expand_list_comprehension(clauses, idx + 1, iter_scope, body, out) {
               Some(b) => return Some(b)
               None => ()
             }
@@ -992,7 +965,12 @@ fn expand_list_comprehension(
 fn eval_expr(expr : Expr, scope : Scope) -> Value {
   match expr {
     TopLit(_) => VTop
-    BottomLit(sp) => Value::bottom(ExplicitBottom, "explicit error (_|_ literal)", span=Some(sp))
+    BottomLit(sp) =>
+      Value::bottom(
+        ExplicitBottom,
+        "explicit error (_|_ literal)",
+        span=Some(sp),
+      )
     NullLit(_) => VNull
     BoolLit(b, _) => VBool(b)
     IntLit(i, _) => VInt(i)
@@ -1027,7 +1005,7 @@ fn eval_expr(expr : Expr, scope : Scope) -> Value {
     }
     IdentExpr(name, sp) => eval_ident(name, scope, sp)
     StructExpr(decls, _) =>
-      eval_struct_sources([{ decls, scope, is_closed: false }], false)
+      eval_struct_sources([{ decls, scope, is_closed: false, }], false)
     ListExpr(elems, _) => {
       let out : Array[Value] = []
       let mut open_tail : Value? = None
@@ -1046,7 +1024,7 @@ fn eval_expr(expr : Expr, scope : Scope) -> Value {
             }
         }
       }
-      VList({ elems: out, open_tail })
+      VList({ elems: out, open_tail, })
     }
     UnaryExpr(op, operand, sp) => eval_unary(op, operand, scope, sp)
     BinaryExpr(op, lhs, rhs, sp) => eval_binary(op, lhs, rhs, scope, sp)
@@ -1111,7 +1089,7 @@ fn eval_expr(expr : Expr, scope : Scope) -> Value {
       let rv = resolve_default_shallow(eval_expr(recv, scope))
       match rv {
         VList(l) => {
-          let lo : Int = match lo_opt {
+          let lo : Int32 = match lo_opt {
             None => 0
             Some(e) =>
               match resolve_default_shallow(eval_expr(e, scope)) {
@@ -1125,7 +1103,7 @@ fn eval_expr(expr : Expr, scope : Scope) -> Value {
                   )
               }
           }
-          let hi : Int = match hi_opt {
+          let hi : Int32 = match hi_opt {
             None => l.elems.length()
             Some(e) =>
               match resolve_default_shallow(eval_expr(e, scope)) {
@@ -1150,7 +1128,7 @@ fn eval_expr(expr : Expr, scope : Scope) -> Value {
           for i = lo; i < hi; i = i + 1 {
             sliced.push(l.elems[i])
           }
-          VList({ elems: sliced, open_tail: None })
+          VList({ elems: sliced, open_tail: None, })
         }
         VBottom(_) => rv
         other =>
@@ -1224,7 +1202,7 @@ fn eval_unary(op : UnaryOp, operand : Expr, scope : Scope, sp : Span) -> Value {
       let v = eval_expr(operand, scope)
       match v {
         VBottom(_) => v
-        _ => VDisjunction([{ value: v, is_default: true }])
+        _ => VDisjunction([{ value: v, is_default: true, }])
       }
     }
     Pos => {
@@ -1287,9 +1265,9 @@ fn eval_unary(op : UnaryOp, operand : Expr, scope : Scope, sp : Span) -> Value {
               if bop == BMatch || bop == BNotMatch {
                 match s {
                   SString(pat) => {
-                    let chk : Result[CompiledRegex, CueError] = try
-                      Ok(compile_regex(pat))
-                    catch {
+                    let chk : Result[CompiledRegex, CueError] = Ok(
+                      compile_regex(pat),
+                    ) catch {
                       e => Err(e)
                     }
                     match chk {
@@ -1305,7 +1283,7 @@ fn eval_unary(op : UnaryOp, operand : Expr, scope : Scope, sp : Span) -> Value {
                     )
                 }
               }
-              VBound({ op: bop, scalar: s })
+              VBound({ op: bop, scalar: s, })
             }
             None =>
               Value::bottom(
@@ -1348,7 +1326,7 @@ fn eval_binary(
       for item in raw {
         let (e, is_def) = item
         let v = eval_expr(e, scope)
-        disjuncts.push({ value: v, is_default: is_def })
+        disjuncts.push({ value: v, is_default: is_def, })
       }
       make_disjunction(disjuncts)
     }
@@ -1432,12 +1410,7 @@ fn eval_binary(
 }
 
 ///|
-fn eval_concrete_binary(
-  op : BinOp,
-  lv : Value,
-  rv : Value,
-  sp : Span,
-) -> Value {
+fn eval_concrete_binary(op : BinOp, lv : Value, rv : Value, sp : Span) -> Value {
   match op {
     Add =>
       match (lv, rv) {
@@ -1446,13 +1419,12 @@ fn eval_concrete_binary(
         (VInt(a), VFloat(b)) => VFloat(a.to_double() + b)
         (VFloat(a), VInt(b)) => VFloat(a + b.to_double())
         (VString(a), VString(b)) => VString(a + b)
-        (VList(a), VList(b)) => {
-          let merged = a.elems.copy()
-          for e in b.elems {
-            merged.push(e)
-          }
-          VList({ elems: merged, open_tail: None })
-        }
+        (VList(_), VList(_)) =>
+          Value::bottom(
+            EvalError,
+            "list addition '+' was removed in CUE v0.11+; use list.Concat([...]) instead",
+            span=Some(sp),
+          )
         _ =>
           Value::bottom(
             EvalError,
@@ -1494,23 +1466,12 @@ fn eval_concrete_binary(
           }
           VString(buf.to_string())
         }
-        // CUE list repetition: `[1, 2] * 2 == [1, 2, 1, 2]`
-        (VList(l), VInt(n)) | (VInt(n), VList(l)) => {
-          if n < 0L {
-            return Value::bottom(
-              EvalError,
-              "negative list repetition count \{n}",
-              span=Some(sp),
-            )
-          }
-          let out : Array[Value] = []
-          for _i = 0L; _i < n; _i = _i + 1L {
-            for e in l.elems {
-              out.push(e)
-            }
-          }
-          VList({ elems: out, open_tail: None })
-        }
+        (VList(_), VInt(_)) | (VInt(_), VList(_)) =>
+          Value::bottom(
+            EvalError,
+            "list multiplication '*' was removed in CUE v0.11+; use list.Repeat(xs, n) instead",
+            span=Some(sp),
+          )
         _ =>
           Value::bottom(
             EvalError,
@@ -1554,15 +1515,13 @@ fn eval_concrete_binary(
     IntDiv | IntMod | IntQuo | IntRem =>
       match (lv, rv) {
         (VInt(a), VInt(b)) => {
-          let res : Result[(Int64, Int64), CueError] = try
-            Ok(
-              if op == IntDiv || op == IntMod {
-                cue_int_div(a, b)
-              } else {
-                cue_int_quo(a, b)
-              },
-            )
-          catch {
+          let res : Result[(Int64, Int64), CueError] = Ok(
+            if op == IntDiv || op == IntMod {
+              cue_int_div(a, b)
+            } else {
+              cue_int_quo(a, b)
+            },
+          ) catch {
             e => Err(e)
           }
           match res {
@@ -1615,7 +1574,7 @@ fn eval_concrete_binary(
     Match | NotMatch =>
       match (lv, rv) {
         (VString(text), VString(pat)) => {
-          let res : Result[Bool, CueError] = try Ok(regex_match(pat, text)) catch {
+          let res : Result[Bool, CueError] = Ok(regex_match(pat, text)) catch {
             e => Err(e)
           }
           match res {

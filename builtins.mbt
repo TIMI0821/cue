@@ -15,14 +15,14 @@ pub fn lookup_predeclared_type(name : String) -> Value? {
     "string" => Some(VBasic(StringKind))
     "bytes" => Some(VBasic(BytesKind))
     "uint" =>
-      Some(unify(VBasic(IntKind), VBound({ op: BGte, scalar: SInt(0L) })))
+      Some(unify(VBasic(IntKind), VBound({ op: BGte, scalar: SInt(0L), })))
     "uint8" | "byte" =>
       Some(
         unify(
           VBasic(IntKind),
           unify(
-            VBound({ op: BGte, scalar: SInt(0L) }),
-            VBound({ op: BLte, scalar: SInt(255L) }),
+            VBound({ op: BGte, scalar: SInt(0L), }),
+            VBound({ op: BLte, scalar: SInt(255L), }),
           ),
         ),
       )
@@ -31,8 +31,8 @@ pub fn lookup_predeclared_type(name : String) -> Value? {
         unify(
           VBasic(IntKind),
           unify(
-            VBound({ op: BGte, scalar: SInt(0L) }),
-            VBound({ op: BLte, scalar: SInt(65535L) }),
+            VBound({ op: BGte, scalar: SInt(0L), }),
+            VBound({ op: BLte, scalar: SInt(65535L), }),
           ),
         ),
       )
@@ -41,8 +41,8 @@ pub fn lookup_predeclared_type(name : String) -> Value? {
         unify(
           VBasic(IntKind),
           unify(
-            VBound({ op: BGte, scalar: SInt(0L) }),
-            VBound({ op: BLte, scalar: SInt(4294967295L) }),
+            VBound({ op: BGte, scalar: SInt(0L), }),
+            VBound({ op: BLte, scalar: SInt(4294967295L), }),
           ),
         ),
       )
@@ -51,8 +51,8 @@ pub fn lookup_predeclared_type(name : String) -> Value? {
         unify(
           VBasic(IntKind),
           unify(
-            VBound({ op: BGte, scalar: SInt(-128L) }),
-            VBound({ op: BLte, scalar: SInt(127L) }),
+            VBound({ op: BGte, scalar: SInt(-128L), }),
+            VBound({ op: BLte, scalar: SInt(127L), }),
           ),
         ),
       )
@@ -61,8 +61,8 @@ pub fn lookup_predeclared_type(name : String) -> Value? {
         unify(
           VBasic(IntKind),
           unify(
-            VBound({ op: BGte, scalar: SInt(-32768L) }),
-            VBound({ op: BLte, scalar: SInt(32767L) }),
+            VBound({ op: BGte, scalar: SInt(-32768L), }),
+            VBound({ op: BLte, scalar: SInt(32767L), }),
           ),
         ),
       )
@@ -71,14 +71,14 @@ pub fn lookup_predeclared_type(name : String) -> Value? {
         unify(
           VBasic(IntKind),
           unify(
-            VBound({ op: BGte, scalar: SInt(-2147483648L) }),
-            VBound({ op: BLte, scalar: SInt(2147483647L) }),
+            VBound({ op: BGte, scalar: SInt(-2147483648L), }),
+            VBound({ op: BLte, scalar: SInt(2147483647L), }),
           ),
         ),
       )
     "int64" => Some(VBasic(IntKind))
     "uint64" =>
-      Some(unify(VBasic(IntKind), VBound({ op: BGte, scalar: SInt(0L) })))
+      Some(unify(VBasic(IntKind), VBound({ op: BGte, scalar: SInt(0L), })))
     "float32" | "float64" => Some(VBasic(FloatKind))
     _ => None
   }
@@ -121,14 +121,14 @@ pub fn close_value(v : Value) -> Value {
     VStruct(s) => {
       let next_fields : Array[StructField] = []
       for f in s.fields {
-        next_fields.push({ ..f, value: close_value(f.value) })
+        next_fields.push({ ..f, value: close_value(f.value), })
       }
-      VStruct({ ..s, fields: next_fields, is_closed: true })
+      VStruct({ ..s, fields: next_fields, is_closed: true, })
     }
     VDisjunction(ds) => {
       let next : Array[Disjunct] = []
       for d in ds {
-        next.push({ value: close_value(d.value), is_default: d.is_default })
+        next.push({ value: close_value(d.value), is_default: d.is_default, })
       }
       VDisjunction(next)
     }
@@ -237,7 +237,7 @@ pub fn eval_global_builtin(
           }
           let ds : Array[Disjunct] = []
           for elem in l.elems {
-            ds.push({ value: elem, is_default: false })
+            ds.push({ value: elem, is_default: false, })
           }
           make_disjunction(ds)
         }
@@ -258,17 +258,16 @@ pub fn eval_global_builtin(
           span=Some(span),
         )
       }
-      match (resolve_default_shallow(args[0]), resolve_default_shallow(args[1])) {
+      match
+        (resolve_default_shallow(args[0]), resolve_default_shallow(args[1])) {
         (VInt(a), VInt(b)) => {
-          let res : Result[(Int64, Int64), CueError] = try
-            Ok(
-              if name == "div" || name == "mod" {
-                cue_int_div(a, b)
-              } else {
-                cue_int_quo(a, b)
-              },
-            )
-          catch {
+          let res : Result[(Int64, Int64), CueError] = Ok(
+            if name == "div" || name == "mod" {
+              cue_int_div(a, b)
+            } else {
+              cue_int_quo(a, b)
+            },
+          ) catch {
             e => Err(e)
           }
           match res {
@@ -450,7 +449,7 @@ fn eval_strings_pkg(
               for part in s.split(sep) {
                 elems.push(VString(part.to_owned()))
               }
-              VList({ elems, open_tail: None })
+              VList({ elems, open_tail: None, })
             }
             _ =>
               Value::bottom(
@@ -552,11 +551,7 @@ fn eval_strings_pkg(
 }
 
 ///|
-fn eval_list_pkg(
-  func_name : String,
-  args : Array[Value],
-  span : Span,
-) -> Value {
+fn eval_list_pkg(func_name : String, args : Array[Value], span : Span) -> Value {
   match func_name {
     "Contains" =>
       match args {
@@ -672,7 +667,7 @@ fn eval_list_pkg(
                     )
                 }
               }
-              VList({ elems: out, open_tail: None })
+              VList({ elems: out, open_tail: None, })
             }
             _ =>
               Value::bottom(
@@ -685,6 +680,40 @@ fn eval_list_pkg(
           Value::bottom(
             EvalError,
             "list.Concat expects 1 argument",
+            span=Some(span),
+          )
+      }
+    "Repeat" =>
+      match args {
+        [a, b] =>
+          match (resolve_default_shallow(a), resolve_default_shallow(b)) {
+            (VList(l), VInt(n)) => {
+              if n < 0L {
+                return Value::bottom(
+                  EvalError,
+                  "list.Repeat count must be non-negative",
+                  span=Some(span),
+                )
+              }
+              let out : Array[Value] = []
+              for _i = 0L; _i < n; _i = _i + 1L {
+                for e in l.elems {
+                  out.push(e)
+                }
+              }
+              VList({ elems: out, open_tail: None, })
+            }
+            _ =>
+              Value::bottom(
+                EvalError,
+                "list.Repeat expects (list, int)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "list.Repeat expects 2 arguments",
             span=Some(span),
           )
       }
@@ -744,11 +773,7 @@ fn eval_list_pkg(
 }
 
 ///|
-fn eval_math_pkg(
-  func_name : String,
-  args : Array[Value],
-  span : Span,
-) -> Value {
+fn eval_math_pkg(func_name : String, args : Array[Value], span : Span) -> Value {
   match func_name {
     "Abs" =>
       match args {
@@ -843,7 +868,7 @@ pub fn resolve_default_shallow(val : Value) -> Value {
 }
 
 ///|
-fn string_utf8_len(s : String) -> Int {
+fn string_utf8_len(s : String) -> Int32 {
   let mut n = 0
   for ch in s {
     let cp = ch.to_int()

@@ -30,21 +30,21 @@ pub fn resolve_defaults(val : Value) -> Value {
         if f.is_definition || f.is_hidden {
           next_fields.push(f)
         } else {
-          next_fields.push({ ..f, value: resolve_defaults(f.value) })
+          next_fields.push({ ..f, value: resolve_defaults(f.value), })
         }
       }
       let next_embed = match s.embed {
         Some(e) => Some(resolve_defaults(e))
         None => None
       }
-      VStruct({ ..s, fields: next_fields, embed: next_embed })
+      VStruct({ ..s, fields: next_fields, embed: next_embed, })
     }
     VList(l) => {
       let next_elems : Array[Value] = []
       for e in l.elems {
         next_elems.push(resolve_defaults(e))
       }
-      VList({ elems: next_elems, open_tail: l.open_tail })
+      VList({ elems: next_elems, open_tail: l.open_tail, })
     }
     _ => val
   }
@@ -56,7 +56,7 @@ pub fn resolve_defaults(val : Value) -> Value {
 /// enforces full concreteness when `require_concrete` is true.
 pub fn collect_validation_errors(
   val : Value,
-  require_concrete? : Bool = false,
+  require_concrete~ : Bool = false,
 ) -> Array[CueError] {
   let resolved = resolve_defaults(val)
   let out : Array[CueError] = []
@@ -105,22 +105,12 @@ fn validate_walk(
         }
       }
     }
-    VList(l) => {
-      if require_concrete && l.open_tail is Some(_) {
-        out.push(
-          CueError::new(
-            IncompleteError,
-            "cannot export open list with ellipsis '...'",
-            path=prefix.copy(),
-          ),
-        )
-      }
+    VList(l) =>
       for i = 0; i < l.elems.length(); i = i + 1 {
         let next = prefix.copy()
         next.push("[\{i}]")
         validate_walk(l.elems[i], next, require_concrete, out)
       }
-    }
     VNull | VBool(_) | VInt(_) | VFloat(_) | VString(_) | VBytes(_) => ()
     other =>
       if require_concrete {
@@ -167,13 +157,7 @@ fn value_to_json_at(val : Value, prefix : Array[String]) -> Json raise CueError 
     VString(s) => Json::string(s)
     VBytes(b) => Json::string(bytes_to_base64(b))
     VList(l) => {
-      if l.open_tail is Some(_) {
-        raise CueError::new(
-          IncompleteError,
-          "cannot export open list with '...'",
-          path=prefix,
-        )
-      }
+      // Per CUE v0.18 spec: exporting an open list `[1, ...int]` emits its concrete prefix `[1]`.
       let arr : Array[Json] = []
       for i = 0; i < l.elems.length(); i = i + 1 {
         let next = prefix.copy()
@@ -227,9 +211,7 @@ pub fn json_to_value(j : Json) -> Value {
       match repr {
         Some(raw) =>
           if !raw.contains(".") && !raw.contains("e") && !raw.contains("E") {
-            let parsed : Result[Int64, Error] = try
-              Ok(@string.parse_int64(raw))
-            catch {
+            let parsed : Result[Int64, Error] = Ok(@string.parse_int64(raw)) catch {
               e => Err(e)
             }
             match parsed {
@@ -254,7 +236,7 @@ pub fn json_to_value(j : Json) -> Value {
       for item in items {
         elems.push(json_to_value(item))
       }
-      VList({ elems, open_tail: None })
+      VList({ elems, open_tail: None, })
     }
     Object(map) => {
       let fields : Array[StructField] = []
@@ -267,7 +249,7 @@ pub fn json_to_value(j : Json) -> Value {
           is_hidden: false,
         })
       }
-      VStruct({ fields, patterns: [], is_closed: false, embed: None })
+      VStruct({ fields, patterns: [], is_closed: false, embed: None, })
     }
   }
 }
@@ -275,9 +257,9 @@ pub fn json_to_value(j : Json) -> Value {
 ///|
 /// Parse a JSON string into a CUE `Value` (preserving exact integer vs float representations).
 pub fn parse_json_value(json_src : String) -> Value raise CueError {
-  let parsed : Result[Json, Error] = try
-    Ok(@json.parse(json_src, preserve_number_repr=true))
-  catch {
+  let parsed : Result[Json, Error] = Ok(
+    @json.parse(json_src, preserve_number_repr=true),
+  ) catch {
     e => Err(e)
   }
   match parsed {
@@ -288,14 +270,14 @@ pub fn parse_json_value(json_src : String) -> Value raise CueError {
 
 ///|
 /// Render `@json.Json` as deterministic formatted JSON string (`indent=0` for compact).
-pub fn format_json(j : Json, indent? : Int = 2) -> String {
+pub fn format_json(j : Json, indent~ : Int32 = 2) -> String {
   let buf = StringBuilder()
   write_json(j, buf, indent, 0)
   buf.to_string()
 }
 
 ///|
-fn write_spaces(buf : StringBuilder, n : Int) -> Unit {
+fn write_spaces(buf : StringBuilder, n : Int32) -> Unit {
   for _i = 0; _i < n; _i = _i + 1 {
     buf.write_char(' ')
   }
@@ -305,8 +287,8 @@ fn write_spaces(buf : StringBuilder, n : Int) -> Unit {
 fn write_json(
   j : Json,
   buf : StringBuilder,
-  indent : Int,
-  depth : Int,
+  indent : Int32,
+  depth : Int32,
 ) -> Unit {
   match j {
     Null => buf.write_string("null")
@@ -317,7 +299,9 @@ fn write_json(
         Some(r) => buf.write_string(r)
         None => {
           let i = d.to_int64()
-          if i.to_double() == d && d >= -9007199254740991.0 && d <= 9007199254740991.0 {
+          if i.to_double() == d &&
+            d >= -9007199254740991.0 &&
+            d <= 9007199254740991.0 {
             buf.write_string("\{i}")
           } else {
             buf.write_string("\{d}")

@@ -2,12 +2,12 @@
 /// Recursive-descent & precedence-climbing parser for CUE Core.
 priv struct Parser {
   tokens : Array[Token]
-  mut pos : Int
+  mut pos : Int32
 }
 
 ///|
 fn Parser::new(tokens : Array[Token]) -> Parser {
-  { tokens, pos: 0 }
+  { tokens, pos: 0, }
 }
 
 ///|
@@ -20,7 +20,7 @@ fn Parser::peek(self : Parser) -> Token {
 }
 
 ///|
-fn Parser::peek_at(self : Parser, delta : Int) -> Token {
+fn Parser::peek_at(self : Parser, delta : Int32) -> Token {
   let idx = self.pos + delta
   if idx >= 0 && idx < self.tokens.length() {
     self.tokens[idx]
@@ -128,7 +128,7 @@ fn Parser::parse_file(self : Parser) -> File raise CueError {
   }
 
   let end = self.peek().span
-  { package_name, imports, decls, span: start.merge(end) }
+  { package_name, imports, decls, span: start.merge(end), }
 }
 
 ///|
@@ -163,7 +163,7 @@ fn Parser::parse_import_spec(self : Parser) -> ImportSpec raise CueError {
   match self.peek().kind {
     StringLit(path) => {
       let tok = self.advance()
-      { alias_name, path, span: start.merge(tok.span) }
+      { alias_name, path, span: start.merge(tok.span), }
     }
     other =>
       raise CueError::new(
@@ -183,7 +183,7 @@ fn Parser::parse_decl(self : Parser) -> Decl raise CueError {
       let tok = self.advance()
       EllipsisDecl(tok.span)
     }
-    _ => {
+    _ =>
       // Distinguish field declaration vs embedded expression.
       if self.is_field_start() {
         FieldDecl(self.parse_field())
@@ -191,7 +191,6 @@ fn Parser::parse_decl(self : Parser) -> Decl raise CueError {
         let expr = self.parse_expr()
         EmbedDecl(expr, expr.span())
       }
-    }
   }
 }
 
@@ -285,9 +284,11 @@ fn Parser::parse_clauses(self : Parser) -> Array[Clause] raise CueError {
     }
     // Optional comma between clauses
     if self.peek().kind == Comma &&
-      (self.peek_at(1).kind == For ||
-      self.peek_at(1).kind == If ||
-      self.peek_at(1).kind == Let) {
+      (
+        self.peek_at(1).kind == For ||
+        self.peek_at(1).kind == If ||
+        self.peek_at(1).kind == Let
+      ) {
       ignore(self.advance())
     }
   }
@@ -350,10 +351,10 @@ fn Parser::is_field_start(self : Parser) -> Bool {
 /// Returns the index immediately after the matching closing delimiter, or -1 if unmatched.
 fn Parser::find_matching_delim(
   self : Parser,
-  start_idx : Int,
+  start_idx : Int32,
   open_k : TokenKind,
   close_k : TokenKind,
-) -> Int {
+) -> Int32 {
   let mut depth = 0
   let mut idx = start_idx
   while idx < self.tokens.length() {
@@ -450,7 +451,7 @@ fn Parser::parse_field(self : Parser) -> Field raise CueError {
     self.parse_expr()
   }
 
-  { label, constraint, value, span: start.merge(value.span()) }
+  { label, constraint, value, span: start.merge(value.span()), }
 }
 
 ///|
@@ -474,7 +475,7 @@ fn Parser::parse_expr(self : Parser) -> Expr raise CueError {
 }
 
 ///|
-fn binary_op_info(kind : TokenKind) -> (BinOp, Int)? {
+fn binary_op_info(kind : TokenKind) -> (BinOp, Int32)? {
   match kind {
     Or => Some((Or, 1))
     And => Some((And, 2))
@@ -492,16 +493,12 @@ fn binary_op_info(kind : TokenKind) -> (BinOp, Int)? {
     Sub => Some((Sub, 6))
     Mul => Some((Mul, 7))
     Quo => Some((Quo, 7))
-    Ident("div") => Some((IntDiv, 7))
-    Ident("mod") => Some((IntMod, 7))
-    Ident("quo") => Some((IntQuo, 7))
-    Ident("rem") => Some((IntRem, 7))
     _ => None
   }
 }
 
 ///|
-fn Parser::parse_binary(self : Parser, min_prec : Int) -> Expr raise CueError {
+fn Parser::parse_binary(self : Parser, min_prec : Int32) -> Expr raise CueError {
   let mut left = self.parse_unary()
   while true {
     match binary_op_info(self.peek().kind) {

@@ -2,8 +2,8 @@
 test "lattice: algebraic laws (identity, idempotence, commutativity, bottom)" {
   let v1 = VInt(42L)
   let v2 = VBasic(IntKind)
-  let b1 = VBound({ op: BGte, scalar: SInt(0L) })
-  let b2 = VBound({ op: BLt, scalar: SInt(100L) })
+  let b1 = VBound({ op: BGte, scalar: SInt(0L), })
+  let b2 = VBound({ op: BLt, scalar: SInt(100L), })
 
   // Identity
   assert_eq(unify(VTop, v1), v1)
@@ -28,24 +28,30 @@ test "lattice: algebraic laws (identity, idempotence, commutativity, bottom)" {
 
 ///|
 test "lattice: numeric bounds, point collapse, and integer gap contradiction" {
-  // >=5 & <=5 collapses to 5
-  let ge5 = VBound({ op: BGte, scalar: SInt(5L) })
-  let le5 = VBound({ op: BLte, scalar: SInt(5L) })
-  assert_eq(unify(ge5, le5), VInt(5L))
+  // >=5 & <=5 is valid (non-bottom) and accepts 5, rejects 4 and 6
+  let ge5 = VBound({ op: BGte, scalar: SInt(5L), })
+  let le5 = VBound({ op: BLte, scalar: SInt(5L), })
+  let tight = unify(ge5, le5)
+  assert_false(tight.is_bottom())
+  assert_eq(unify(tight, VInt(5L)), VInt(5L))
+  assert_true(unify(tight, VInt(6L)).is_bottom())
 
   // >5 & <=5 -> bottom
-  let gt5 = VBound({ op: BGt, scalar: SInt(5L) })
+  let gt5 = VBound({ op: BGt, scalar: SInt(5L), })
   assert_true(unify(gt5, le5).is_bottom())
 
   // int & >1 & <2 -> bottom (no integer exists between 1 and 2!)
-  let gt1 = VBound({ op: BGt, scalar: SInt(1L) })
-  let lt2 = VBound({ op: BLt, scalar: SInt(2L) })
+  let gt1 = VBound({ op: BGt, scalar: SInt(1L), })
+  let lt2 = VBound({ op: BLt, scalar: SInt(2L), })
   let range_int = unify(VBasic(IntKind), unify(gt1, lt2))
   assert_true(range_int.is_bottom())
 
-  // int & >=1 & <2 -> 1
-  let ge1 = VBound({ op: BGte, scalar: SInt(1L) })
-  assert_eq(unify(VBasic(IntKind), unify(ge1, lt2)), VInt(1L))
+  // int & >=1 & <2 accepts 1 and rejects 2
+  let ge1 = VBound({ op: BGte, scalar: SInt(1L), })
+  let one_only = unify(VBasic(IntKind), unify(ge1, lt2))
+  assert_false(one_only.is_bottom())
+  assert_eq(unify(one_only, VInt(1L)), VInt(1L))
+  assert_true(unify(one_only, VInt(2L)).is_bottom())
 
   // int & float -> bottom; number & int -> int; 3 & 3.0 -> bottom
   assert_true(unify(VBasic(IntKind), VBasic(FloatKind)).is_bottom())
@@ -55,13 +61,13 @@ test "lattice: numeric bounds, point collapse, and integer gap contradiction" {
 
 ///|
 test "lattice: regex bounds, disjunctions, closed structs, and subsumption" {
-  let re = VBound({ op: BMatch, scalar: SString("^[a-z]+$") })
+  let re = VBound({ op: BMatch, scalar: SString("^[a-z]+$"), })
   assert_eq(unify(re, VString("hello")), VString("hello"))
   assert_true(unify(re, VString("Hello123")).is_bottom())
 
   let disj = make_disjunction([
-    { value: VString("dev"), is_default: true },
-    { value: VString("prod"), is_default: false },
+    { value: VString("dev"), is_default: true, },
+    { value: VString("prod"), is_default: false, },
   ])
   assert_eq(unify(disj, VString("prod")), VString("prod"))
   assert_true(unify(disj, VString("qa")).is_bottom())

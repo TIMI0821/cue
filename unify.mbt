@@ -67,7 +67,8 @@ pub fn unify(a : Value, b : Value) -> Value {
 
   // 7. Bounds
   match (a, b) {
-    (VBound(ba), VBound(bb)) => return simplify_constraints([VBound(ba), VBound(bb)])
+    (VBound(ba), VBound(bb)) =>
+      return simplify_constraints([VBound(ba), VBound(bb)])
     (VBound(ba), other) => return unify_bound_and_value(ba, other)
     (other, VBound(bb)) => return unify_bound_and_value(bb, other)
     _ => ()
@@ -155,11 +156,7 @@ fn unify_basic_kinds(a : BasicKind, b : BasicKind) -> Value {
   match (a, b) {
     (NumberKind, IntKind) | (IntKind, NumberKind) => VBasic(IntKind)
     (NumberKind, FloatKind) | (FloatKind, NumberKind) => VBasic(FloatKind)
-    _ =>
-      Value::bottom(
-        ConflictError,
-        "conflicting types \{a} and \{b}",
-      )
+    _ => Value::bottom(ConflictError, "conflicting types \{a} and \{b}")
   }
 }
 
@@ -215,14 +212,11 @@ fn unify_basic_and_value(k : BasicKind, v : Value) -> Value {
               if unified.is_bottom() {
                 unified
               } else {
-                VStruct({ ..st, embed: Some(unified) })
+                VStruct({ ..st, embed: Some(unified), })
               }
             }
             None =>
-              Value::bottom(
-                ConflictError,
-                "conflicting values \{k} and struct",
-              )
+              Value::bottom(ConflictError, "conflicting values \{k} and struct")
           }
         _ =>
           Value::bottom(
@@ -234,7 +228,7 @@ fn unify_basic_and_value(k : BasicKind, v : Value) -> Value {
 }
 
 ///|
-fn compare_scalars(a : Scalar, b : Scalar) -> Int? {
+fn compare_scalars(a : Scalar, b : Scalar) -> Int32? {
   match (a, b) {
     (SInt(x), SInt(y)) => Some(if x < y { -1 } else if x > y { 1 } else { 0 })
     (SInt(x), SFloat(y)) => {
@@ -254,7 +248,7 @@ fn compare_scalars(a : Scalar, b : Scalar) -> Int? {
 }
 
 ///|
-fn compare_bytes(a : Bytes, b : Bytes) -> Int {
+fn compare_bytes(a : Bytes, b : Bytes) -> Int32 {
   let min_len = if a.length() < b.length() { a.length() } else { b.length() }
   for i = 0; i < min_len; i = i + 1 {
     let ba = a[i].to_int()
@@ -295,19 +289,14 @@ fn check_bound_scalar(b : BoundVal, s : Scalar) -> Value {
   match b.op {
     BNeq =>
       if scalar_equals_cue(s, b.scalar) {
-        Value::bottom(
-          BoundError,
-          "invalid value \{s} (out of bound \{b})",
-        )
+        Value::bottom(BoundError, "invalid value \{s} (out of bound \{b})")
       } else {
         s.to_value()
       }
     BMatch =>
       match (b.scalar, s) {
         (SString(pat), SString(text)) => {
-          let matched : Result[Bool, CueError] = try
-            Ok(regex_match(pat, text))
-          catch {
+          let matched : Result[Bool, CueError] = Ok(regex_match(pat, text)) catch {
             e => Err(e)
           }
           match matched {
@@ -329,9 +318,7 @@ fn check_bound_scalar(b : BoundVal, s : Scalar) -> Value {
     BNotMatch =>
       match (b.scalar, s) {
         (SString(pat), SString(text)) => {
-          let matched : Result[Bool, CueError] = try
-            Ok(regex_match(pat, text))
-          catch {
+          let matched : Result[Bool, CueError] = Ok(regex_match(pat, text)) catch {
             e => Err(e)
           }
           match matched {
@@ -368,10 +355,7 @@ fn check_bound_scalar(b : BoundVal, s : Scalar) -> Value {
           if ok {
             s.to_value()
           } else {
-            Value::bottom(
-              BoundError,
-              "invalid value \{s} (out of bound \{b})",
-            )
+            Value::bottom(BoundError, "invalid value \{s} (out of bound \{b})")
           }
         }
       }
@@ -389,8 +373,12 @@ fn unify_bound_and_value(b : BoundVal, v : Value) -> Value {
             // `!=null` unifies cleanly with a struct!
             BNeq =>
               match b.scalar {
-                SNull | SBool(_) | SInt(_) | SFloat(_) | SString(_) | SBytes(_) =>
-                  v
+                SNull
+                | SBool(_)
+                | SInt(_)
+                | SFloat(_)
+                | SString(_)
+                | SBytes(_) => v
               }
             _ =>
               match st.embed {
@@ -399,7 +387,7 @@ fn unify_bound_and_value(b : BoundVal, v : Value) -> Value {
                   if u.is_bottom() {
                     u
                   } else {
-                    VStruct({ ..st, embed: Some(u) })
+                    VStruct({ ..st, embed: Some(u), })
                   }
                 }
                 None =>
@@ -413,10 +401,7 @@ fn unify_bound_and_value(b : BoundVal, v : Value) -> Value {
           match b.op {
             BNeq => v
             _ =>
-              Value::bottom(
-                ConflictError,
-                "conflicting values \{b} and list",
-              )
+              Value::bottom(ConflictError, "conflicting values \{b} and list")
           }
         _ =>
           Value::bottom(
@@ -604,27 +589,16 @@ fn simplify_constraints(items : Array[Value]) -> Value {
           }
           if cmp == 0 {
             if lo.op == BGte && hi.op == BLte {
-              // Exact point! e.g. `>=5 & <=5` -> `5`
-              let point = match (basic, lo.scalar, hi.scalar) {
-                (Some(IntKind), SInt(i), _) => VInt(i)
-                (Some(IntKind), _, SInt(i)) => VInt(i)
-                (Some(FloatKind), SFloat(f), _) => VFloat(f)
-                (Some(FloatKind), _, SFloat(f)) => VFloat(f)
-                (_, SInt(i), SInt(_)) => VInt(i)
-                (_, SString(s), SString(_)) => VString(s)
-                (_, SBytes(b), SBytes(_)) => VBytes(b)
-                _ => lo.scalar.to_value()
-              }
-              // Validate exact point against basic & other bounds (e.g. `!=5`)
-              let mut res = point
-              match basic {
-                Some(k) => res = unify(VBasic(k), res)
-                None => ()
-              }
+              // Per CUE v0.18 spec: `>=5 & <=5` remains a non-concrete bound conjunction
+              // (valid, not bottom, unless contradicted by `!=5` or incompatible basic type).
               for ob in others {
-                res = unify(VBound(ob), res)
+                if ob.op == BNeq && scalar_equals_cue(lo.scalar, ob.scalar) {
+                  return Value::bottom(
+                    BoundError,
+                    "incompatible bounds \{lo}, \{hi}, and \{ob}",
+                  )
+                }
               }
-              return res
             } else {
               // e.g. `>5 & <=5`, `>=5 & <5`, `>5 & <5`
               return Value::bottom(
@@ -633,7 +607,7 @@ fn simplify_constraints(items : Array[Value]) -> Value {
               )
             }
           }
-          // Integer domain tightening: e.g. `int & >1 & <2 == _|_`, `int & >=1 & <2 == 1`
+          // Integer domain contradiction check: e.g. `int & >1 & <2 == _|_`
           if basic == Some(IntKind) {
             match (lo.scalar, hi.scalar) {
               (SInt(lval), SInt(hval)) => {
@@ -644,13 +618,6 @@ fn simplify_constraints(items : Array[Value]) -> Value {
                     BoundError,
                     "no integer satisfies \{lo} and \{hi}",
                   )
-                }
-                if eff_lo == eff_hi {
-                  let mut res = VInt(eff_lo)
-                  for ob in others {
-                    res = unify(VBound(ob), res)
-                  }
-                  return res
                 }
               }
               _ => ()
@@ -704,7 +671,7 @@ fn unify_disj_val(disjuncts : Array[Disjunct], other : Value) -> Value {
             is_default: d.is_default || nd.is_default,
           })
         }
-      _ => push_disjunct(out, { value: u, is_default: d.is_default })
+      _ => push_disjunct(out, { value: u, is_default: d.is_default, })
     }
   }
   finalize_disjunction(out, errs)
@@ -730,7 +697,7 @@ fn unify_disj_disj(da : Array[Disjunct], db : Array[Disjunct]) -> Value {
               is_default: is_def && nd.is_default,
             })
           }
-        _ => push_disjunct(out, { value: u, is_default: is_def })
+        _ => push_disjunct(out, { value: u, is_default: is_def, })
       }
     }
   }
@@ -742,7 +709,7 @@ fn push_disjunct(out : Array[Disjunct], cand : Disjunct) -> Unit {
   for i = 0; i < out.length(); i = i + 1 {
     if out[i].value == cand.value {
       if cand.is_default && !out[i].is_default {
-        out[i] = { value: out[i].value, is_default: true }
+        out[i] = { value: out[i].value, is_default: true, }
       }
       return
     }
@@ -751,10 +718,7 @@ fn push_disjunct(out : Array[Disjunct], cand : Disjunct) -> Unit {
 }
 
 ///|
-fn finalize_disjunction(
-  out : Array[Disjunct],
-  errs : Array[CueError],
-) -> Value {
+fn finalize_disjunction(out : Array[Disjunct], errs : Array[CueError]) -> Value {
   match out.length() {
     0 =>
       if errs.is_empty() {
@@ -872,7 +836,7 @@ fn unify_structs(sa : StructVal, sb : StructVal) -> Value {
             }
           }
         }
-        merged_fields.push({ ..fa, value: val })
+        merged_fields.push({ ..fa, value: val, })
       }
     }
   }
@@ -895,7 +859,7 @@ fn unify_structs(sa : StructVal, sb : StructVal) -> Value {
           }
         }
       }
-      merged_fields.push({ ..fb, value: val })
+      merged_fields.push({ ..fb, value: val, })
     }
   }
 
@@ -942,17 +906,16 @@ fn unify_struct_and_non_struct(s : StructVal, other : Value) -> Value {
       if u.is_bottom() {
         u
       } else {
-        VStruct({ ..s, embed: Some(u) })
+        VStruct({ ..s, embed: Some(u), })
       }
     }
-    None => {
+    None =>
       // A struct with only definitions/hidden fields and an embed can unify,
       // otherwise a regular struct conflicts with a non-struct value.
       Value::bottom(
         ConflictError,
         "conflicting values struct and \{format_value(other)}",
       )
-    }
   }
 }
 
@@ -1010,7 +973,7 @@ fn unify_lists(la : ListVal, lb : ListVal) -> Value {
     _ => None
   }
 
-  VList({ elems: merged, open_tail: tail })
+  VList({ elems: merged, open_tail: tail, })
 }
 
 ///|
@@ -1054,22 +1017,17 @@ pub fn format_value(val : Value) -> String {
 }
 
 ///|
-fn write_indent(buf : StringBuilder, depth : Int) -> Unit {
+fn write_indent(buf : StringBuilder, depth : Int32) -> Unit {
   for _i = 0; _i < depth; _i = _i + 1 {
     buf.write_string("  ")
   }
 }
 
 ///|
-fn format_value_indent(val : Value, depth : Int) -> String {
+fn format_value_indent(val : Value, depth : Int32) -> String {
   match val {
     VTop => "_"
-    VBottom(errs) =>
-      if errs.is_empty() {
-        "_|_"
-      } else {
-        "_|_ // \{errs[0]}"
-      }
+    VBottom(errs) => if errs.is_empty() { "_|_" } else { "_|_ // \{errs[0]}" }
     VNull => "null"
     VBool(b) => if b { "true" } else { "false" }
     VInt(i) => "\{i}"
