@@ -307,7 +307,7 @@ fn Parser::parse_comprehension_decl(self : Parser) -> Decl raise CueError {
 fn Parser::is_field_start(self : Parser) -> Bool {
   let k0 = self.peek().kind
   match k0 {
-    Ident(_) | StringLit(_) | Null | True | False => {
+    Ident(_) | StringLit(_) | InterpString(_) | Null | True | False => {
       let k1 = self.peek_at(1).kind
       if k1 == Colon {
         return true
@@ -384,6 +384,17 @@ fn Parser::parse_field(self : Parser) -> Field raise CueError {
     StringLit(s) => {
       ignore(self.advance())
       StringLabel(s)
+    }
+    InterpString(raw_parts) => {
+      let tok = self.advance()
+      let parsed_parts : Array[InterpPart] = []
+      for part in raw_parts {
+        match part {
+          Text(s) => parsed_parts.push(StrText(s))
+          ExprSource(src, _) => parsed_parts.push(StrExpr(parse_expr_str(src)))
+        }
+      }
+      DynamicLabel(InterpStringExpr(parsed_parts, tok.span))
     }
     Null => {
       ignore(self.advance())
