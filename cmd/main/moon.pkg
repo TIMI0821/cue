@@ -1,5 +1,5 @@
-// import {
-//   "TIMI0821/cue" @lib,
-// }
+import {
+  "TIMI0821/cue" @cue,
+}
 
 pkgtype(kind: "executable")
