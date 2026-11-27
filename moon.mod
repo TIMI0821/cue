@@ -19,6 +19,6 @@ keywords = [
   "yaml",
 ]
 
-preferred_target = "native"
+preferred_target = "wasm-gc"
 
 description = "Pure MoonBit implementation of the CUE configuration and value-lattice unification engine (parser, evaluator, validator, JSON/YAML export)"
