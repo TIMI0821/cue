@@ -36,7 +36,10 @@ pub fn export_json_all(sources : Array[String]) -> Json raise CueError {
 
 ///|
 /// Evaluate a CUE source string and export as a formatted JSON string.
-pub fn export_json_string(src : String, indent? : Int = 2) -> String raise CueError {
+pub fn export_json_string(
+  src : String,
+  indent~ : Int32 = 2,
+) -> String raise CueError {
   format_json(export_json(src), indent~)
 }
 
@@ -61,7 +64,10 @@ pub fn vet(src : String) -> Unit raise CueError {
 /// Unify a CUE schema with a JSON payload (`schema & data`).
 /// Supports both top-level schema constraints and `#Schema` definitions when the schema
 /// is a plain root struct or embeds a `#Definition`.
-pub fn unify_json(schema_src : String, json_src : String) -> Value raise CueError {
+pub fn unify_json(
+  schema_src : String,
+  json_src : String,
+) -> Value raise CueError {
   let schema_val = eval(schema_src)
   let data_val = parse_json_value(json_src)
   unify(schema_val, data_val)
@@ -71,9 +77,9 @@ pub fn unify_json(schema_src : String, json_src : String) -> Value raise CueErro
 /// Validate a JSON payload against a CUE schema (`cue vet schema.cue data.json`),
 /// returning all structured field-path diagnostics (empty array means valid).
 pub fn validate_json(schema_src : String, json_src : String) -> Array[CueError] {
-  let unified_res : Result[Value, CueError] = try
-    Ok(unify_json(schema_src, json_src))
-  catch {
+  let unified_res : Result[Value, CueError] = Ok(
+    unify_json(schema_src, json_src),
+  ) catch {
     e => Err(e)
   }
   match unified_res {
@@ -96,7 +102,7 @@ pub fn vet_json(schema_src : String, json_src : String) -> Unit raise CueError {
 pub fn export_unified_json(
   schema_src : String,
   json_src : String,
-  indent? : Int = 2,
+  indent~ : Int32 = 2,
 ) -> String raise CueError {
   let unified = unify_json(schema_src, json_src)
   format_json(value_to_json(unified), indent~)

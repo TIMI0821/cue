@@ -12,7 +12,7 @@ pub fn format_yaml(j : Json) -> String {
 }
 
 ///|
-fn write_yaml_root(j : Json, buf : StringBuilder, indent : Int) -> Unit {
+fn write_yaml_root(j : Json, buf : StringBuilder, indent : Int32) -> Unit {
   match j {
     Object(map) =>
       if map.is_empty() {
@@ -145,13 +145,13 @@ fn yaml_needs_quoting(s : String) -> Bool {
     }
   }
   // Quote strings that look like numbers
-  let as_int : Result[Int64, Error] = try Ok(@string.parse_int64(s)) catch {
+  let as_int : Result[Int64, Error] = Ok(@string.parse_int64(s)) catch {
     e => Err(e)
   }
   if as_int is Ok(_) {
     return true
   }
-  let as_dbl : Result[Double, Error] = try Ok(@string.parse_double(s)) catch {
+  let as_dbl : Result[Double, Error] = Ok(@string.parse_double(s)) catch {
     e => Err(e)
   }
   if as_dbl is Ok(_) {
@@ -203,7 +203,7 @@ fn write_yaml_scalar(j : Json, buf : StringBuilder) -> Unit {
 /// Parse a YAML Core configuration string directly into a CUE `Value`.
 pub fn parse_yaml_value(src : String) -> Value raise CueError {
   let raw_lines = src.split("\n").collect()
-  let lines : Array[(Int, String, Int)] = [] // (indent, content, 1-based line_no)
+  let lines : Array[(Int32, String, Int32)] = [] // (indent, content, 1-based line_no)
   for idx = 0; idx < raw_lines.length(); idx = idx + 1 {
     let raw = raw_lines[idx].to_owned().trim_end(chars="\r").to_owned()
     let stripped = strip_yaml_comment(raw)
@@ -222,7 +222,7 @@ pub fn parse_yaml_value(src : String) -> Value raise CueError {
 }
 
 ///|
-fn count_leading_spaces(s : String) -> Int {
+fn count_leading_spaces(s : String) -> Int32 {
   let mut n = 0
   for ch in s {
     if ch == ' ' {
@@ -260,10 +260,10 @@ fn strip_yaml_comment(line : String) -> String {
 
 ///|
 fn parse_yaml_block(
-  lines : Array[(Int, String, Int)],
-  start_idx : Int,
-  base_indent : Int,
-) -> (Value, Int) raise CueError {
+  lines : Array[(Int32, String, Int32)],
+  start_idx : Int32,
+  base_indent : Int32,
+) -> (Value, Int32) raise CueError {
   if start_idx >= lines.length() {
     return (VNull, start_idx)
   }
@@ -279,10 +279,10 @@ fn parse_yaml_block(
 
 ///|
 fn parse_yaml_seq(
-  lines : Array[(Int, String, Int)],
-  start_idx : Int,
-  base_indent : Int,
-) -> (Value, Int) raise CueError {
+  lines : Array[(Int32, String, Int32)],
+  start_idx : Int32,
+  base_indent : Int32,
+) -> (Value, Int32) raise CueError {
   let elems : Array[Value] = []
   let mut i = start_idx
   while i < lines.length() {
@@ -316,7 +316,9 @@ fn parse_yaml_seq(
     } else if find_yaml_colon(rest) >= 0 && !rest.has_prefix("{") {
       // Inline mapping item under `- key: val`
       let item_indent = base_indent + 2
-      let sub_lines : Array[(Int, String, Int)] = [(item_indent, rest, line_no)]
+      let sub_lines : Array[(Int32, String, Int32)] = [
+        (item_indent, rest, line_no),
+      ]
       let mut j = i + 1
       while j < lines.length() && lines[j].0 >= item_indent {
         sub_lines.push(lines[j])
@@ -330,15 +332,15 @@ fn parse_yaml_seq(
       i += 1
     }
   }
-  (VList({ elems, open_tail: None }), i)
+  (VList({ elems, open_tail: None, }), i)
 }
 
 ///|
 fn parse_yaml_map(
-  lines : Array[(Int, String, Int)],
-  start_idx : Int,
-  base_indent : Int,
-) -> (Value, Int) raise CueError {
+  lines : Array[(Int32, String, Int32)],
+  start_idx : Int32,
+  base_indent : Int32,
+) -> (Value, Int32) raise CueError {
   let fields : Array[StructField] = []
   let mut i = start_idx
   while i < lines.length() {
@@ -359,14 +361,26 @@ fn parse_yaml_map(
         "expected 'key: value' mapping entry at line \{line_no}",
       )
     }
-    let raw_key = content.clamped_view(start=0, end=colon).to_owned().trim().to_owned()
+    let raw_key = content
+      .clamped_view(start=0, end=colon)
+      .to_owned()
+      .trim()
+      .to_owned()
     let key = unquote_yaml_string(raw_key)
-    let rest = content.clamped_view(start=colon + 1).to_owned().trim().to_owned()
+    let rest = content
+      .clamped_view(start=colon + 1)
+      .to_owned()
+      .trim()
+      .to_owned()
     let val : Value = if rest.is_empty() {
       if i + 1 < lines.length() &&
-        (lines[i + 1].0 > base_indent ||
-        (lines[i + 1].0 == base_indent &&
-        (lines[i + 1].1.has_prefix("- ") || lines[i + 1].1 == "-"))) {
+        (
+          lines[i + 1].0 > base_indent ||
+          (
+            lines[i + 1].0 == base_indent &&
+            (lines[i + 1].1.has_prefix("- ") || lines[i + 1].1 == "-")
+          )
+        ) {
         let (v, next_i) = parse_yaml_block(lines, i + 1, lines[i + 1].0)
         i = next_i
         v
@@ -386,11 +400,11 @@ fn parse_yaml_map(
       is_hidden: false,
     })
   }
-  (VStruct({ fields, patterns: [], is_closed: false, embed: None }), i)
+  (VStruct({ fields, patterns: [], is_closed: false, embed: None, }), i)
 }
 
 ///|
-fn find_yaml_colon(s : String) -> Int {
+fn find_yaml_colon(s : String) -> Int32 {
   let chars = s.to_array()
   let mut in_single = false
   let mut in_double = false
@@ -414,7 +428,9 @@ fn find_yaml_colon(s : String) -> Int {
       } else if c == ']' && brack_depth > 0 {
         brack_depth -= 1
       } else if c == ':' && brace_depth == 0 && brack_depth == 0 {
-        if i + 1 == chars.length() || chars[i + 1] == ' ' || chars[i + 1] == '\t' {
+        if i + 1 == chars.length() ||
+          chars[i + 1] == ' ' ||
+          chars[i + 1] == '\t' {
           return i
         }
       }
@@ -426,9 +442,7 @@ fn find_yaml_colon(s : String) -> Int {
 ///|
 fn unquote_yaml_string(s : String) -> String {
   if s.length() >= 2 && s.has_prefix("\"") && s.has_suffix("\"") {
-    let parsed : Result[Json, Error] = try Ok(@json.parse(s)) catch {
-      e => Err(e)
-    }
+    let parsed : Result[Json, Error] = Ok(@json.parse(s)) catch { e => Err(e) }
     match parsed {
       Ok(String(unq)) => return unq
       _ => return s.clamped_view(start=1, end=s.length() - 1).to_owned()
@@ -441,17 +455,17 @@ fn unquote_yaml_string(s : String) -> String {
 }
 
 ///|
-fn parse_yaml_scalar(s : String, line_no : Int) -> Value raise CueError {
+fn parse_yaml_scalar(s : String, line_no : Int32) -> Value raise CueError {
   if s.has_prefix("[") || s.has_prefix("{") {
     // Flow collection: valid JSON subset or CUE flow syntax
-    let json_try : Result[Value, CueError] = try Ok(parse_json_value(s)) catch {
+    let json_try : Result[Value, CueError] = Ok(parse_json_value(s)) catch {
       e => Err(e)
     }
     match json_try {
       Ok(v) => return v
       Err(_) => {
         // Fallback: parse via CUE expression parser for unquoted keys/items
-        let expr_try : Result[Expr, CueError] = try Ok(parse_expr_str(s)) catch {
+        let expr_try : Result[Expr, CueError] = Ok(parse_expr_str(s)) catch {
           e => Err(e)
         }
         match expr_try {
@@ -477,15 +491,13 @@ fn parse_yaml_scalar(s : String, line_no : Int) -> Value raise CueError {
     "true" | "True" | "TRUE" => VBool(true)
     "false" | "False" | "FALSE" => VBool(false)
     _ => {
-      let as_int : Result[Int64, Error] = try Ok(@string.parse_int64(s)) catch {
+      let as_int : Result[Int64, Error] = Ok(@string.parse_int64(s)) catch {
         e => Err(e)
       }
       match as_int {
         Ok(i) => VInt(i)
         Err(_) => {
-          let as_dbl : Result[Double, Error] = try
-            Ok(@string.parse_double(s))
-          catch {
+          let as_dbl : Result[Double, Error] = Ok(@string.parse_double(s)) catch {
             e => Err(e)
           }
           match as_dbl {

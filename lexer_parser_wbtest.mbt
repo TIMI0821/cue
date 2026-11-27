@@ -71,8 +71,6 @@ test "parser: definitions, bounds, disjunctions, defaults, and comprehensions" {
 
 ///|
 test "parser: rejects invalid syntax with span" {
-  let res : Result[File, CueError] = try Ok(parse("a: { b: ")) catch {
-    e => Err(e)
-  }
+  let res : Result[File, CueError] = Ok(parse("a: { b: ")) catch { e => Err(e) }
   assert_true(res is Err(_))
 }

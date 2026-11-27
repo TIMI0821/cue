@@ -23,13 +23,13 @@ test "regex: anchors, classes, quantifiers, alternation, unanchored search" {
 
 ///|
 test "regex: invalid patterns raise RegexError" {
-  let r1 : Result[CompiledRegex, CueError] = try Ok(compile_regex("[unclosed")) catch {
+  let r1 : Result[CompiledRegex, CueError] = Ok(compile_regex("[unclosed")) catch {
     e => Err(e)
   }
-  let r2 : Result[CompiledRegex, CueError] = try Ok(compile_regex("(unclosed")) catch {
+  let r2 : Result[CompiledRegex, CueError] = Ok(compile_regex("(unclosed")) catch {
     e => Err(e)
   }
-  let r3 : Result[CompiledRegex, CueError] = try Ok(compile_regex("a{5,2}")) catch {
+  let r3 : Result[CompiledRegex, CueError] = Ok(compile_regex("a{5,2}")) catch {
     e => Err(e)
   }
   assert_true(r1 is Err(_))

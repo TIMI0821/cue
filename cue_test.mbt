@@ -29,7 +29,9 @@ test "public API: order-independent multi-layer unification and JSON export" {
   let formatted = @cue.format_json(j1, indent=0)
   assert_true(formatted.contains("\"app\":\"billing-api\""))
   assert_true(formatted.contains("\"port\":8443"))
-  assert_true(formatted.contains("\"url\":\"https://billing-api.internal:8443\""))
+  assert_true(
+    formatted.contains("\"url\":\"https://billing-api.internal:8443\""),
+  )
 }
 
 ///|
@@ -107,19 +109,19 @@ test "public API: required fields (!), incomplete values, and ambiguous defaults
     #|  name: string | *"anon"
     #|}
     #|u: #User
-  let r1 : Result[Json, @cue.CueError] = try Ok(@cue.export_json(missing_req)) catch {
+  let r1 : Result[Json, @cue.CueError] = Ok(@cue.export_json(missing_req)) catch {
     e => Err(e)
   }
   assert_true(r1 is Err(_))
 
   let incomplete = "x: int & >0"
-  let r2 : Result[Json, @cue.CueError] = try Ok(@cue.export_json(incomplete)) catch {
+  let r2 : Result[Json, @cue.CueError] = Ok(@cue.export_json(incomplete)) catch {
     e => Err(e)
   }
   assert_true(r2 is Err(_))
 
   let ambiguous = "x: *1 | *2"
-  let r3 : Result[Json, @cue.CueError] = try Ok(@cue.export_json(ambiguous)) catch {
+  let r3 : Result[Json, @cue.CueError] = Ok(@cue.export_json(ambiguous)) catch {
     e => Err(e)
   }
   assert_true(r3 is Err(_))

@@ -3,15 +3,15 @@
 /// SI numeric multipliers, and string interpolation scanning.
 priv struct Lexer {
   chars : Array[Char]
-  mut pos : Int
-  mut line : Int
-  mut col : Int
+  mut pos : Int32
+  mut line : Int32
+  mut col : Int32
   mut insert_comma : Bool
 }
 
 ///|
 fn Lexer::new(src : String) -> Lexer {
-  { chars: src.to_array(), pos: 0, line: 1, col: 1, insert_comma: false }
+  { chars: src.to_array(), pos: 0, line: 1, col: 1, insert_comma: false, }
 }
 
 ///|
@@ -34,7 +34,7 @@ fn Lexer::peek(self : Lexer) -> Char? {
 }
 
 ///|
-fn Lexer::peek_at(self : Lexer, delta : Int) -> Char? {
+fn Lexer::peek_at(self : Lexer, delta : Int32) -> Char? {
   let idx = self.pos + delta
   if idx >= 0 && idx < self.chars.length() {
     Some(self.chars[idx])
@@ -86,7 +86,7 @@ fn is_hex_digit(ch : Char) -> Bool {
 }
 
 ///|
-fn hex_val(ch : Char) -> Int {
+fn hex_val(ch : Char) -> Int32 {
   if ch >= '0' && ch <= '9' {
     ch.to_int() - '0'.to_int()
   } else if ch >= 'a' && ch <= 'f' {
@@ -117,9 +117,7 @@ fn Lexer::next_token(self : Lexer) -> Token raise CueError {
   // Skip whitespace and comments, honoring automatic comma insertion on newline.
   while !self.eof() {
     match self.peek() {
-      Some(' ') | Some('\t') | Some('\r') => {
-        ignore(self.advance())
-      }
+      Some(' ') | Some('\t') | Some('\r') => ignore(self.advance())
       Some('\n') => {
         let start = self.position()
         ignore(self.advance())
@@ -194,11 +192,13 @@ fn Lexer::next_token(self : Lexer) -> Token raise CueError {
 
   // Numbers (starting with digit, or '.' followed by digit)
   if is_digit(ch) ||
-    (ch == '.' &&
-    (match self.peek_at(1) {
-      Some(c) => is_digit(c)
-      None => false
-    })) {
+    (
+      ch == '.' &&
+      (match self.peek_at(1) {
+        Some(c) => is_digit(c)
+        None => false
+      })
+    ) {
     let tok = self.scan_number()
     self.insert_comma = true
     return tok
@@ -539,9 +539,7 @@ fn Lexer::scan_number(self : Lexer) -> Token raise CueError {
 
   // Per CUE spec: a decimal with SI multiplier (e.g. `1.5K`) evaluates to an integer if exact!
   if is_float {
-    let parsed : Result[Double, Error] = try
-      Ok(@string.parse_double(clean_str))
-    catch {
+    let parsed : Result[Double, Error] = Ok(@string.parse_double(clean_str)) catch {
       e => Err(e)
     }
     match parsed {
@@ -565,9 +563,7 @@ fn Lexer::scan_number(self : Lexer) -> Token raise CueError {
         )
     }
   } else {
-    let parsed : Result[Int64, Error] = try
-      Ok(@string.parse_int64(clean_str))
-    catch {
+    let parsed : Result[Int64, Error] = Ok(@string.parse_int64(clean_str)) catch {
       e => Err(e)
     }
     match parsed {
@@ -583,7 +579,7 @@ fn Lexer::scan_number(self : Lexer) -> Token raise CueError {
 }
 
 ///|
-fn Lexer::consume_hashes(self : Lexer, hash_count : Int) -> Unit {
+fn Lexer::consume_hashes(self : Lexer, hash_count : Int32) -> Unit {
   for i = 0; i < hash_count; i = i + 1 {
     ignore(self.advance())
   }
@@ -592,7 +588,7 @@ fn Lexer::consume_hashes(self : Lexer, hash_count : Int) -> Unit {
 ///|
 fn Lexer::scan_string_or_bytes(
   self : Lexer,
-  hash_count : Int,
+  hash_count : Int32,
 ) -> Token raise CueError {
   let start = self.position()
   self.consume_hashes(hash_count)
@@ -795,15 +791,15 @@ fn Lexer::scan_string_or_bytes(
               '/' => current.write_char('/')
               'u' => {
                 let code = self.scan_hex_escape(4, start)
-                current.write_char(Int::unsafe_to_char(code))
+                current.write_char(Int32::unsafe_to_char(code))
               }
               'U' => {
                 let code = self.scan_hex_escape(8, start)
-                current.write_char(Int::unsafe_to_char(code))
+                current.write_char(Int32::unsafe_to_char(code))
               }
               'x' => {
                 let code = self.scan_hex_escape(2, start)
-                current.write_char(Int::unsafe_to_char(code))
+                current.write_char(Int32::unsafe_to_char(code))
               }
               _ =>
                 raise CueError::new(
@@ -860,9 +856,9 @@ fn Lexer::scan_string_or_bytes(
 ///|
 fn Lexer::scan_hex_escape(
   self : Lexer,
-  count : Int,
+  count : Int32,
   start : Position,
-) -> Int raise CueError {
+) -> Int32 raise CueError {
   let mut code = 0
   for i = 0; i < count; i = i + 1 {
     match self.advance() {

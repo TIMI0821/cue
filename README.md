@@ -28,9 +28,10 @@ moon add TIMI0821/cue
 
 Import it in your `moon.pkg`:
 
-```moonbit
+```moonbit nocheck
+///|
 import {
-  "TIMI0821/cue" @cue,
+  "TIMI0821/cue",
 }
 ```
 
@@ -40,7 +41,7 @@ import {
 
 ### 1. Order-Independent Multi-Layer Config Unification & Export
 
-```moonbit
+```moonbit nocheck
 let schema_layer =
   #|#Service: {
   #|  app:  string & =~"^[a-z][a-z0-9-]+$"
@@ -62,7 +63,7 @@ println(@cue.format_json(json, indent=2))
 
 ### 2. JSON & YAML Schema Validation (`vet_json` / `validate_json` / `vet_yaml`)
 
-```moonbit
+```moonbit nocheck
 let schema =
   #|close({
   #|  order_id: string & =~"^ORD-[0-9]{6}$"
@@ -86,7 +87,7 @@ let errs = @cue.validate_json(schema, #"{"order_id": "BAD", "amount": -5, "extra
 
 ### 3. Schema Backward-Compatibility via Lattice Subsumption (`subsumes`)
 
-```moonbit
+```moonbit nocheck
 let wide   = @cue.eval("port: int & >=1 & <=65535")
 let narrow = @cue.eval("port: int & >=1024 & <=65535")
 assert_true(@cue.subsumes(wide, narrow))   // wide ⊒ narrow

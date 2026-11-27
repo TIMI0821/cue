@@ -43,22 +43,22 @@ fn CharMatcher::matches(self : CharMatcher, ch : Char) -> Bool {
             (ch >= '0' && ch <= '9') ||
             ch == '_'
           NonWord =>
-            !(
-              (ch >= 'a' && ch <= 'z') ||
-              (ch >= 'A' && ch <= 'Z') ||
-              (ch >= '0' && ch <= '9') ||
-              ch == '_'
-            )
+            !((ch >= 'a' && ch <= 'z') ||
+            (ch >= 'A' && ch <= 'Z') ||
+            (ch >= '0' && ch <= '9') ||
+            ch == '_')
           Space =>
-            ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\u{000C}'
+            ch == ' ' ||
+            ch == '\t' ||
+            ch == '\n' ||
+            ch == '\r' ||
+            ch == '\u{000C}'
           NonSpace =>
-            !(
-              ch == ' ' ||
-              ch == '\t' ||
-              ch == '\n' ||
-              ch == '\r' ||
-              ch == '\u{000C}'
-            )
+            !(ch == ' ' ||
+            ch == '\t' ||
+            ch == '\n' ||
+            ch == '\r' ||
+            ch == '\u{000C}')
         }
         if matched {
           hit = true
@@ -83,18 +83,18 @@ priv enum RegexNode {
   WordBoundary(Bool) // \b (true) or \B (false)
   Seq(Array[RegexNode])
   Alt(RegexNode, RegexNode)
-  Repeat(RegexNode, Int, Int?) // node, min, max (None = unbounded)
+  Repeat(RegexNode, Int32, Int32?) // node, min, max (None = unbounded)
 }
 
 ///|
 priv struct RegexParser {
   chars : Array[Char]
-  mut pos : Int
+  mut pos : Int32
 }
 
 ///|
 fn RegexParser::new(pattern : String) -> RegexParser {
-  { chars: pattern.to_array(), pos: 0 }
+  { chars: pattern.to_array(), pos: 0, }
 }
 
 ///|
@@ -150,7 +150,9 @@ fn RegexParser::parse_seq(self : RegexParser) -> RegexNode raise CueError {
 }
 
 ///|
-fn RegexParser::parse_quantified(self : RegexParser) -> RegexNode raise CueError {
+fn RegexParser::parse_quantified(
+  self : RegexParser,
+) -> RegexNode raise CueError {
   let mut node = self.parse_atom()
   while !self.eof() {
     match self.peek() {
@@ -200,7 +202,7 @@ fn RegexParser::parse_quantified(self : RegexParser) -> RegexNode raise CueError
 ///|
 fn RegexParser::try_parse_brace_quantifier(
   self : RegexParser,
-) -> (Int, Int?)? raise CueError {
+) -> (Int32, Int32?)? raise CueError {
   let lo_opt = self.parse_uint()
   match lo_opt {
     None => None
@@ -240,7 +242,7 @@ fn RegexParser::try_parse_brace_quantifier(
 }
 
 ///|
-fn RegexParser::parse_uint(self : RegexParser) -> Int? {
+fn RegexParser::parse_uint(self : RegexParser) -> Int32? {
   let mut v = 0
   let mut count = 0
   while !self.eof() {
@@ -275,7 +277,9 @@ fn RegexParser::parse_atom(self : RegexParser) -> RegexNode raise CueError {
           ignore(self.advance())
         } else {
           // Skip unknown inline flag prefix up to ':' or ')'
-          while !self.eof() && self.peek() != Some(':') && self.peek() != Some(')') {
+          while !self.eof() &&
+                self.peek() != Some(':') &&
+                self.peek() != Some(')') {
             ignore(self.advance())
           }
           if self.peek() == Some(':') {
@@ -324,10 +328,11 @@ fn RegexParser::parse_escape(self : RegexParser) -> RegexNode raise CueError {
 }
 
 ///|
-fn RegexParser::parse_class_char(self : RegexParser) -> CharClassItem raise CueError {
+fn RegexParser::parse_class_char(
+  self : RegexParser,
+) -> CharClassItem raise CueError {
   match self.advance() {
-    None =>
-      raise CueError::new(RegexError, "unterminated character class '['")
+    None => raise CueError::new(RegexError, "unterminated character class '['")
     Some('\\') =>
       match self.advance() {
         None =>
@@ -348,7 +353,9 @@ fn RegexParser::parse_class_char(self : RegexParser) -> CharClassItem raise CueE
 }
 
 ///|
-fn RegexParser::parse_char_class(self : RegexParser) -> CharMatcher raise CueError {
+fn RegexParser::parse_char_class(
+  self : RegexParser,
+) -> CharMatcher raise CueError {
   let negated = if self.peek() == Some('^') {
     ignore(self.advance())
     true
@@ -400,12 +407,12 @@ fn RegexParser::parse_char_class(self : RegexParser) -> CharMatcher raise CueErr
 /// NFA instruction for Thompson simulation.
 priv enum NfaState {
   Match
-  Consume(CharMatcher, Int) // matcher -> next state
-  Split(Int, Int) // epsilon branch
-  Jump(Int) // epsilon jump
-  AssertStart(Int) // ^ -> next
-  AssertEnd(Int) // $ -> next
-  AssertWordBound(Bool, Int) // \b / \B -> next
+  Consume(CharMatcher, Int32) // matcher -> next state
+  Split(Int32, Int32) // epsilon branch
+  Jump(Int32) // epsilon jump
+  AssertStart(Int32) // ^ -> next
+  AssertEnd(Int32) // $ -> next
+  AssertWordBound(Bool, Int32) // \b / \B -> next
 }
 
 ///|
@@ -415,18 +422,22 @@ priv struct NfaBuilder {
 
 ///|
 fn NfaBuilder::new() -> NfaBuilder {
-  { states: [] }
+  { states: [], }
 }
 
 ///|
-fn NfaBuilder::emit(self : NfaBuilder, st : NfaState) -> Int {
+fn NfaBuilder::emit(self : NfaBuilder, st : NfaState) -> Int32 {
   let id = self.states.length()
   self.states.push(st)
   id
 }
 
 ///|
-fn NfaBuilder::compile(self : NfaBuilder, node : RegexNode, next : Int) -> Int {
+fn NfaBuilder::compile(
+  self : NfaBuilder,
+  node : RegexNode,
+  next : Int32,
+) -> Int32 {
   match node {
     Empty => next
     Matcher(m) => self.emit(Consume(m, next))
@@ -478,7 +489,7 @@ fn NfaBuilder::compile(self : NfaBuilder, node : RegexNode, next : Int) -> Int {
 pub struct CompiledRegex {
   pattern : String
   priv states : Array[NfaState]
-  priv start : Int
+  priv start : Int32
 }
 
 ///|
@@ -494,7 +505,7 @@ pub fn compile_regex(pattern : String) -> CompiledRegex raise CueError {
   let builder = NfaBuilder::new()
   let accept = builder.emit(Match)
   let start = builder.compile(ast, accept)
-  { pattern, states: builder.states, start }
+  { pattern, states: builder.states, start, }
 }
 
 ///|
@@ -506,7 +517,7 @@ fn is_word_char(ch : Char) -> Bool {
 }
 
 ///|
-fn is_word_boundary(chars : Array[Char], idx : Int) -> Bool {
+fn is_word_boundary(chars : Array[Char], idx : Int32) -> Bool {
   let left_word = idx > 0 && is_word_char(chars[idx - 1])
   let right_word = idx < chars.length() && is_word_char(chars[idx])
   left_word != right_word
@@ -515,11 +526,11 @@ fn is_word_boundary(chars : Array[Char], idx : Int) -> Bool {
 ///|
 fn CompiledRegex::add_closure(
   self : CompiledRegex,
-  state_id : Int,
+  state_id : Int32,
   chars : Array[Char],
-  pos : Int,
+  pos : Int32,
   visited : Array[Bool],
-  out : Array[Int],
+  out : Array[Int32],
 ) -> Unit {
   if visited[state_id] {
     return
@@ -553,7 +564,7 @@ fn CompiledRegex::add_closure(
 pub fn CompiledRegex::is_match(self : CompiledRegex, text : String) -> Bool {
   let chars = text.to_array()
   let n_states = self.states.length()
-  let mut current : Array[Int] = []
+  let mut current : Array[Int32] = []
   let mut visited = Array::make(n_states, false)
   self.add_closure(self.start, chars, 0, visited, current)
 
@@ -569,7 +580,7 @@ pub fn CompiledRegex::is_match(self : CompiledRegex, text : String) -> Bool {
       break
     }
     let ch = chars[pos]
-    let next_states : Array[Int] = []
+    let next_states : Array[Int32] = []
     visited = Array::make(n_states, false)
     for st in current {
       match self.states[st] {

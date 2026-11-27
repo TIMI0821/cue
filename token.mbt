@@ -73,7 +73,7 @@ pub(all) enum TokenKind {
 }
 
 ///|
-pub impl Show for TokenKind with output(self, logger) {
+pub impl Show for TokenKind with fn output(self, logger) {
   let s = match self {
     Eof => "EOF"
     Ident(n) => "ident(\{n})"
@@ -138,7 +138,7 @@ pub(all) struct Token {
 
 ///|
 pub fn Token::new(kind : TokenKind, span : Span) -> Token {
-  { kind, span }
+  { kind, span, }
 }
 
 ///|

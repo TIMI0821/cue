@@ -17,7 +17,7 @@ pub(all) enum BasicKind {
 }
 
 ///|
-pub impl Show for BasicKind with output(self, logger) {
+pub impl Show for BasicKind with fn output(self, logger) {
   let s = match self {
     NullKind => "null"
     BoolKind => "bool"
@@ -83,7 +83,7 @@ pub fn Scalar::to_value(self : Scalar) -> Value {
 }
 
 ///|
-pub impl Show for Scalar with output(self, logger) {
+pub impl Show for Scalar with fn output(self, logger) {
   match self {
     SNull => logger.write_string("null")
     SBool(b) => logger.write_string(if b { "true" } else { "false" })
@@ -107,7 +107,7 @@ pub(all) enum BoundOp {
 }
 
 ///|
-pub impl Show for BoundOp with output(self, logger) {
+pub impl Show for BoundOp with fn output(self, logger) {
   let s = match self {
     BLt => "<"
     BLte => "<="
@@ -128,7 +128,7 @@ pub(all) struct BoundVal {
 }
 
 ///|
-pub impl Show for BoundVal with output(self, logger) {
+pub impl Show for BoundVal with fn output(self, logger) {
   logger.write_string("\{self.op}\{self.scalar}")
 }
 
@@ -166,8 +166,8 @@ pub(all) struct StructVal {
 }
 
 ///|
-pub fn StructVal::empty(is_closed? : Bool = false) -> StructVal {
-  { fields: [], patterns: [], is_closed, embed: None }
+pub fn StructVal::empty(is_closed~ : Bool = false) -> StructVal {
+  { fields: [], patterns: [], is_closed, embed: None, }
 }
 
 ///|
@@ -211,8 +211,8 @@ pub(all) enum Value {
 pub fn Value::bottom(
   kind : ErrorKind,
   message : String,
-  path? : Array[String] = [],
-  span? : Span? = None,
+  path~ : Array[String] = [],
+  span~ : Span? = None,
 ) -> Value {
   VBottom([CueError::new(kind, message, path~, span~)])
 }
