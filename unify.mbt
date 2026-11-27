@@ -823,44 +823,6 @@ fn field_matches_any_pattern(
 
 ///|
 fn unify_structs(sa : StructVal, sb : StructVal) -> Value {
-  // Check closed struct field restrictions in both directions
-  if sa.is_closed {
-    for fb in sb.fields {
-      if fb.is_definition || fb.is_hidden {
-        continue
-      }
-      if fb.constraint == Optional {
-        continue
-      }
-      if sa.get_field(fb.name) is None &&
-        !field_matches_any_pattern(fb.name, sa.patterns) {
-        return Value::bottom(
-          ClosedStructError,
-          "field '\{fb.name}' not allowed in closed struct",
-          path=[fb.name],
-        )
-      }
-    }
-  }
-  if sb.is_closed {
-    for fa in sa.fields {
-      if fa.is_definition || fa.is_hidden {
-        continue
-      }
-      if fa.constraint == Optional {
-        continue
-      }
-      if sb.get_field(fa.name) is None &&
-        !field_matches_any_pattern(fa.name, sb.patterns) {
-        return Value::bottom(
-          ClosedStructError,
-          "field '\{fa.name}' not allowed in closed struct",
-          path=[fa.name],
-        )
-      }
-    }
-  }
-
   // Merge pattern constraints
   let merged_patterns : Array[PatternConstraint] = []
   for p in sa.patterns {
@@ -870,13 +832,13 @@ fn unify_structs(sa : StructVal, sb : StructVal) -> Value {
     merged_patterns.push(p)
   }
 
-  // Merge fields preserving order
+  // Merge fields preserving order, recording closed-struct violations per offending field
+  // so diagnostics report ALL errors across the struct rather than stopping at the first one.
   let merged_fields : Array[StructField] = []
   for fa in sa.fields {
     match sb.get_field(fa.name) {
       Some(fb) => {
         let mut val = unify(fa.value, fb.value)
-        // Also apply pattern constraints for regular fields
         if !fa.is_definition && !fa.is_hidden {
           for p in merged_patterns {
             if !unify(p.label_pattern, VString(fa.name)).is_bottom() {
@@ -894,7 +856,16 @@ fn unify_structs(sa : StructVal, sb : StructVal) -> Value {
       }
       None => {
         let mut val = fa.value
-        if !fa.is_definition && !fa.is_hidden {
+        if sb.is_closed &&
+          !fa.is_definition &&
+          !fa.is_hidden &&
+          fa.constraint != Optional &&
+          !field_matches_any_pattern(fa.name, sb.patterns) {
+          val = Value::bottom(
+            ClosedStructError,
+            "field '\{fa.name}' not allowed in closed struct",
+          )
+        } else if !fa.is_definition && !fa.is_hidden {
           for p in sb.patterns {
             if !unify(p.label_pattern, VString(fa.name)).is_bottom() {
               val = unify(val, p.value)
@@ -908,7 +879,16 @@ fn unify_structs(sa : StructVal, sb : StructVal) -> Value {
   for fb in sb.fields {
     if sa.get_field(fb.name) is None {
       let mut val = fb.value
-      if !fb.is_definition && !fb.is_hidden {
+      if sa.is_closed &&
+        !fb.is_definition &&
+        !fb.is_hidden &&
+        fb.constraint != Optional &&
+        !field_matches_any_pattern(fb.name, sa.patterns) {
+        val = Value::bottom(
+          ClosedStructError,
+          "field '\{fb.name}' not allowed in closed struct",
+        )
+      } else if !fb.is_definition && !fb.is_hidden {
         for p in sa.patterns {
           if !unify(p.label_pattern, VString(fb.name)).is_bottom() {
             val = unify(val, p.value)

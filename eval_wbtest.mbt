@@ -33,7 +33,7 @@ test "eval: lazy struct unification with sibling interpolation and defaults" {
 }
 
 ///|
-test "eval: closed struct rejects extra field on conjunction but allows embedding" {
+test "eval: closed struct rejects extra field while ellipsis (...) keeps definition open" {
   let bad =
     #|#Point: {
     #|  x: int
@@ -43,18 +43,18 @@ test "eval: closed struct rejects extra field on conjunction but allows embeddin
   let bad_val = eval_file(parse(bad))
   assert_true(bad_val.has_error())
 
-  let good =
-    #|#Point: {
+  let open_def =
+    #|#OpenPoint: {
     #|  x: int
     #|  y: int
+    #|  ...
     #|}
-    #|p3d: {
-    #|  #Point
+    #|p3d: #OpenPoint & {
     #|  x: 1
     #|  y: 2
     #|  z: 3
     #|}
-  let good_val = eval_file(parse(good))
+  let good_val = eval_file(parse(open_def))
   assert_false(good_val.has_error())
 }
 

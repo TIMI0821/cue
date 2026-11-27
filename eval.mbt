@@ -278,6 +278,7 @@ fn eval_struct_sources(
     let src = sources[g_idx]
     let allowed : Array[String] = []
     let mut has_ell = false
+    let mut embedded_closed = false
     group_allowed_names.push(allowed)
     group_is_closed.push(src.is_closed || force_closed)
     group_has_ellipsis.push(false)
@@ -296,7 +297,11 @@ fn eval_struct_sources(
       pending_dynamic,
       pending_comps,
       fn() { has_ell = true },
+      fn() { embedded_closed = true },
     )
+    if embedded_closed {
+      group_is_closed[g_idx] = true
+    }
     group_has_ellipsis[g_idx] = has_ell
   }
 
@@ -475,6 +480,7 @@ fn register_decls_into_vertex(
   pending_dynamic : Array[(Expr, FieldConstraint, Expr, Scope, Bool)],
   pending_comps : Array[(Array[Clause], Array[Decl], Scope, Bool)],
   on_ellipsis : () -> Unit,
+  on_closed : () -> Unit,
 ) -> Unit {
   for decl in decls {
     match decl {
@@ -513,6 +519,9 @@ fn register_decls_into_vertex(
         let emb_sources : Array[RawStructSource] = []
         if try_collect_struct_sources(expr, decl_scope, in_definition, emb_sources) {
           for es in emb_sources {
+            if es.is_closed {
+              on_closed()
+            }
             register_decls_into_vertex(
               es.decls,
               es.scope,
@@ -525,6 +534,7 @@ fn register_decls_into_vertex(
               pending_dynamic,
               pending_comps,
               on_ellipsis,
+              on_closed,
             )
           }
         } else {
