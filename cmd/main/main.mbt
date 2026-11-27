@@ -1,9 +1,90 @@
 ///|
-/// Runnable demonstration of `TIMI0821/cue` across three real-world engineering scenarios:
-/// 1. Multi-environment service deployment configuration unification & conflict detection
-/// 2. Order/API JSON & YAML payload schema validation (`vet_json` / `vet_yaml`)
-/// 3. AI Agent structured tool-call validation with exact field-path diagnostics
+/// Entry point for `TIMI0821/cue` CLI & 3-scenario demonstration.
+///
+/// Modes:
+/// - (no args): run all 3 real-world demonstration scenarios
+/// - `--export-env`: evaluate CUE source from `CUE_SRC` env var and print JSON (exit 1 on error)
+/// - `--vet-json-env`: validate JSON in `CUE_DATA` against CUE schema in `CUE_SCHEMA` (exit 1 on error)
+/// - `--export <src>`: evaluate inline CUE source and print pretty JSON
 fn main {
+  let args = @env.args()
+  for i = 0; i < args.length(); i = i + 1 {
+    match args[i] {
+      "--export-env" => {
+        let src = match @env.get_env_var("CUE_SRC") {
+          Some(s) => s
+          None => {
+            println("error: CUE_SRC environment variable not set")
+            @env.exit(2)
+          }
+        }
+        let res : Result[String, @cue.CueError] = Ok(
+          @cue.export_json_string(src, indent=0),
+        ) catch {
+          e => Err(e)
+        }
+        match res {
+          Ok(out) => println(out)
+          Err(e) => {
+            println("ERROR: \{e}")
+            @env.exit(1)
+          }
+        }
+        return
+      }
+      "--vet-json-env" => {
+        let schema = match @env.get_env_var("CUE_SCHEMA") {
+          Some(s) => s
+          None => {
+            println("error: CUE_SCHEMA environment variable not set")
+            @env.exit(2)
+          }
+        }
+        let data = match @env.get_env_var("CUE_DATA") {
+          Some(s) => s
+          None => {
+            println("error: CUE_DATA environment variable not set")
+            @env.exit(2)
+          }
+        }
+        let errs = @cue.validate_json(schema, data)
+        if errs.is_empty() {
+          println("OK")
+        } else {
+          for e in errs {
+            println("ERROR: \{e}")
+          }
+          @env.exit(1)
+        }
+        return
+      }
+      "--export" => {
+        if i + 1 >= args.length() {
+          println("usage: --export <cue-source>")
+          @env.exit(2)
+        }
+        let res : Result[String, @cue.CueError] = Ok(
+          @cue.export_json_string(args[i + 1], indent=2),
+        ) catch {
+          e => Err(e)
+        }
+        match res {
+          Ok(out) => println(out)
+          Err(e) => {
+            println("ERROR: \{e}")
+            @env.exit(1)
+          }
+        }
+        return
+      }
+      _ => ()
+    }
+  }
+  run_demo()
+}
+
+///|
+fn run_demo() -> Unit {
   println("================================================================")
   println("  TIMI0821/cue — Pure MoonBit CUE Value-Lattice Engine Demo")
   println("================================================================\n")
@@ -47,9 +128,9 @@ fn main {
     #|    owner: "platform"
     #|  }
     #|}
-  let unified_json : Result[String, @cue.CueError] = try
-    Ok(@cue.format_json(@cue.export_json_all([schema_layer, prod_layer])))
-  catch {
+  let unified_json : Result[String, @cue.CueError] = Ok(
+    @cue.format_json(@cue.export_json_all([schema_layer, prod_layer])),
+  ) catch {
     e => Err(e)
   }
   match unified_json {
@@ -60,9 +141,9 @@ fn main {
     Err(e) => println("Unexpected error: \{e}")
   }
 
-  let yaml_out : Result[String, @cue.CueError] = try
-    Ok(@cue.format_yaml(@cue.export_json_all([schema_layer, prod_layer])))
-  catch {
+  let yaml_out : Result[String, @cue.CueError] = Ok(
+    @cue.format_yaml(@cue.export_json_all([schema_layer, prod_layer])),
+  ) catch {
     e => Err(e)
   }
   match yaml_out {
@@ -73,16 +154,15 @@ fn main {
     Err(e) => println("Unexpected error: \{e}")
   }
 
-  // Show conflict detection when prod policy is violated (replicas: 1 < 3, tls: false)
   let bad_prod_layer =
     #|service: #ProdPolicy & {
     #|  name:     "order-gateway"
     #|  replicas: 1
     #|  tls:      false
     #|}
-  let bad_val : Result[@cue.Value, @cue.CueError] = try
-    Ok(@cue.eval_all([schema_layer, bad_prod_layer]))
-  catch {
+  let bad_val : Result[@cue.Value, @cue.CueError] = Ok(
+    @cue.eval_all([schema_layer, bad_prod_layer]),
+  ) catch {
     e => Err(e)
   }
   match bad_val {
@@ -120,9 +200,9 @@ fn main {
     #|}
   let errs_ok = @cue.validate_json(order_schema, valid_order_json)
   println("Valid order JSON errors: \{errs_ok.length()}")
-  let enriched : Result[String, @cue.CueError] = try
-    Ok(@cue.export_unified_json(order_schema, valid_order_json))
-  catch {
+  let enriched : Result[String, @cue.CueError] = Ok(
+    @cue.export_unified_json(order_schema, valid_order_json),
+  ) catch {
     e => Err(e)
   }
   match enriched {

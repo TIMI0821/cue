@@ -1,0 +1,454 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "TIMI0821/cue"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn close_value(Value) -> Value
+
+pub fn collect_validation_errors(Value, require_concrete? : Bool) -> Array[CueError]
+
+pub fn compile_regex(String) -> CompiledRegex raise CueError
+
+pub fn cue_int_div(Int64, Int64) -> (Int64, Int64) raise CueError
+
+pub fn cue_int_quo(Int64, Int64) -> (Int64, Int64) raise CueError
+
+pub fn eval(String) -> Value raise CueError
+
+pub fn eval_all(Array[String]) -> Value raise CueError
+
+pub fn eval_file(File) -> Value
+
+pub fn eval_files(Array[File]) -> Value
+
+pub fn eval_global_builtin(String, Array[Value], Span) -> Value
+
+pub fn eval_stdlib_call(String, String, Array[Value], Span) -> Value
+
+pub fn export_json(String) -> @json.Json raise CueError
+
+pub fn export_json_all(Array[String]) -> @json.Json raise CueError
+
+pub fn export_json_string(String, indent? : Int32) -> String raise CueError
+
+pub fn export_unified_json(String, String, indent? : Int32) -> String raise CueError
+
+pub fn export_yaml_string(String) -> String raise CueError
+
+pub fn format_json(@json.Json, indent? : Int32) -> String
+
+pub fn format_value(Value) -> String
+
+pub fn format_yaml(@json.Json) -> String
+
+pub fn is_definition_name(String) -> Bool
+
+pub fn is_hidden_name(String) -> Bool
+
+pub fn json_to_value(@json.Json) -> Value
+
+pub fn lookup_predeclared_type(String) -> Value?
+
+pub fn make_disjunction(Array[Disjunct]) -> Value
+
+pub fn parse(String) -> File raise CueError
+
+pub fn parse_expr_str(String) -> Expr raise CueError
+
+pub fn parse_json_value(String) -> Value raise CueError
+
+pub fn parse_yaml_value(String) -> Value raise CueError
+
+pub fn regex_match(String, String) -> Bool raise CueError
+
+pub fn resolve_default_shallow(Value) -> Value
+
+pub fn resolve_defaults(Value) -> Value
+
+pub fn subsumes(Value, Value) -> Bool
+
+pub fn tokenize(String) -> Array[Token] raise CueError
+
+pub fn unify(Value, Value) -> Value
+
+pub fn unify_json(String, String) -> Value raise CueError
+
+pub fn validate_json(String, String) -> Array[CueError]
+
+pub fn validate_yaml(String, String) -> Array[CueError]
+
+pub fn value_to_json(Value) -> @json.Json raise CueError
+
+pub fn vet(String) -> Unit raise CueError
+
+pub fn vet_json(String, String) -> Unit raise CueError
+
+pub fn vet_yaml(String, String) -> Unit raise CueError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror CueError {
+  CueError(kind~ : ErrorKind, message~ : String, path~ : Array[String], span~ : Span?)
+}
+pub fn CueError::format_path(Array[String]) -> String
+pub fn CueError::new(ErrorKind, String, path? : Array[String], span? : Span?) -> Self
+pub fn CueError::to_string(Self) -> String
+pub fn CueError::with_path_prefix(Self, String) -> Self
+pub impl Show for CueError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum BasicKind {
+  NullKind
+  BoolKind
+  IntKind
+  FloatKind
+  NumberKind
+  StringKind
+  BytesKind
+}
+pub impl Show for BasicKind
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BinOp {
+  Or
+  And
+  Lor
+  Land
+  Eq
+  Neq
+  Lt
+  Lte
+  Gt
+  Gte
+  Match
+  NotMatch
+  Add
+  Sub
+  Mul
+  Quo
+  IntDiv
+  IntMod
+  IntQuo
+  IntRem
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BoundOp {
+  BLt
+  BLte
+  BGt
+  BGte
+  BNeq
+  BMatch
+  BNotMatch
+}
+pub impl Show for BoundOp
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BoundVal {
+  op : BoundOp
+  scalar : Scalar
+}
+pub impl Show for BoundVal
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Clause {
+  ForClause(key~ : String?, val~ : String, source~ : Expr, span~ : Span)
+  IfClause(cond~ : Expr, span~ : Span)
+  LetClause(name~ : String, expr~ : Expr, span~ : Span)
+}
+
+pub struct CompiledRegex {
+  pattern : String
+  // private fields
+}
+pub fn CompiledRegex::is_match(Self, String) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Decl {
+  FieldDecl(Field)
+  LetDecl(String, Expr, Span)
+  EmbedDecl(Expr, Span)
+  ComprehensionDecl(Array[Clause], Array[Decl], Span)
+  EllipsisDecl(Span)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Disjunct {
+  value : Value
+  is_default : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ErrorKind {
+  LexError
+  ParseError
+  EvalError
+  ConflictError
+  ClosedStructError
+  IncompleteError
+  CycleError
+  BoundError
+  RegexError
+  JsonError
+  YamlError
+  ExplicitBottom
+}
+pub impl Show for ErrorKind
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Expr {
+  TopLit(Span)
+  BottomLit(Span)
+  NullLit(Span)
+  BoolLit(Bool, Span)
+  IntLit(Int64, Span)
+  FloatLit(Double, Span)
+  StringLit(String, Span)
+  BytesLit(Bytes, Span)
+  InterpStringExpr(Array[InterpPart], Span)
+  IdentExpr(String, Span)
+  StructExpr(Array[Decl], Span)
+  ListExpr(Array[ListElem], Span)
+  UnaryExpr(UnaryOp, Expr, Span)
+  BinaryExpr(BinOp, Expr, Expr, Span)
+  SelectorExpr(Expr, String, Span)
+  IndexExpr(Expr, Expr, Span)
+  SliceExpr(Expr, Expr?, Expr?, Span)
+  CallExpr(Expr, Array[Expr], Span)
+}
+pub fn Expr::span(Self) -> Span
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Field {
+  label : Label
+  constraint : FieldConstraint
+  value : Expr
+  span : Span
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FieldConstraint {
+  Regular
+  Optional
+  Required
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct File {
+  package_name : String?
+  imports : Array[ImportSpec]
+  decls : Array[Decl]
+  span : Span
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImportSpec {
+  alias_name : String?
+  path : String
+  span : Span
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum InterpPart {
+  StrText(String)
+  StrExpr(Expr)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Label {
+  IdentLabel(String)
+  StringLabel(String)
+  DynamicLabel(Expr)
+  PatternLabel(Expr)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ListElem {
+  ListItem(Expr)
+  ListEllipsis(Expr?, Span)
+  ListComp(Array[Clause], Expr, Span)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ListVal {
+  elems : Array[Value]
+  open_tail : Value?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PatternConstraint {
+  label_pattern : Value
+  value : Value
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Position {
+  offset : Int32
+  line : Int32
+  column : Int32
+}
+pub fn Position::new(Int32, Int32, Int32) -> Self
+pub fn Position::zero() -> Self
+pub impl Show for Position
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RawStringPart {
+  Text(String)
+  ExprSource(String, Span)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Scalar {
+  SNull
+  SBool(Bool)
+  SInt(Int64)
+  SFloat(Double)
+  SString(String)
+  SBytes(Bytes)
+}
+pub fn Scalar::as_double(Self) -> Double?
+pub fn Scalar::is_numeric(Self) -> Bool
+pub fn Scalar::kind(Self) -> BasicKind
+pub fn Scalar::to_value(Self) -> Value
+pub impl Show for Scalar
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Span {
+  start : Position
+  end : Position
+}
+pub fn Span::merge(Self, Self) -> Self
+pub fn Span::new(Position, Position) -> Self
+pub fn Span::zero() -> Self
+pub impl Show for Span
+
+#derive(Eq, @debug.Debug)
+pub(all) struct StructField {
+  name : String
+  value : Value
+  constraint : FieldConstraint
+  is_definition : Bool
+  is_hidden : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct StructVal {
+  fields : Array[StructField]
+  patterns : Array[PatternConstraint]
+  is_closed : Bool
+  embed : Value?
+}
+pub fn StructVal::empty(is_closed? : Bool) -> Self
+pub fn StructVal::get_field(Self, String) -> StructField?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Token {
+  kind : TokenKind
+  span : Span
+}
+pub fn Token::new(TokenKind, Span) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TokenKind {
+  Eof
+  Ident(String)
+  IntLit(Int64, String)
+  FloatLit(Double, String)
+  StringLit(String)
+  BytesLit(Bytes)
+  InterpString(Array[RawStringPart])
+  InterpBytes(Array[RawStringPart])
+  Package
+  Import
+  For
+  In
+  If
+  Let
+  Null
+  True
+  False
+  Bottom
+  Ellipsis
+  Add
+  Sub
+  Mul
+  Quo
+  And
+  Or
+  Land
+  Lor
+  Eq
+  Neq
+  Lt
+  Lte
+  Gt
+  Gte
+  Match
+  NotMatch
+  Not
+  Bind
+  Assign
+  Arrow
+  Colon
+  Comma
+  Dot
+  Question
+  LParen
+  RParen
+  LBrace
+  RBrace
+  LBrack
+  RBrack
+}
+pub fn TokenKind::triggers_auto_comma(Self) -> Bool
+pub impl Show for TokenKind
+
+#derive(Eq, @debug.Debug)
+pub(all) enum UnaryOp {
+  Pos
+  Neg
+  Not
+  Default
+  Lt
+  Lte
+  Gt
+  Gte
+  Neq
+  Match
+  NotMatch
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Value {
+  VTop
+  VBottom(Array[CueError])
+  VNull
+  VBool(Bool)
+  VInt(Int64)
+  VFloat(Double)
+  VString(String)
+  VBytes(Bytes)
+  VBasic(BasicKind)
+  VBound(BoundVal)
+  VConjunction(Array[Value])
+  VDisjunction(Array[Disjunct])
+  VStruct(StructVal)
+  VList(ListVal)
+}
+pub fn Value::as_scalar(Self) -> Scalar?
+pub fn Value::bottom(ErrorKind, String, path? : Array[String], span? : Span?) -> Self
+pub fn Value::errors(Self) -> Array[CueError]
+pub fn Value::has_error(Self) -> Bool
+pub fn Value::is_bottom(Self) -> Bool
+pub fn Value::is_concrete(Self) -> Bool
+pub fn Value::is_top(Self) -> Bool
+
+// Type aliases
+
+// Traits

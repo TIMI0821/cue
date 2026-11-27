@@ -1,5 +1,6 @@
 import {
-  "TIMI0821/cue" @cue,
+  "TIMI0821/cue",
+  "moonbitlang/core/env",
 }
 
 pkgtype(kind: "executable")

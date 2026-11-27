@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Check, Build, Test & Official CUE Differential Conformance
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Show toolchain version
+        run: moon version --all
+
+      - name: Update registry index
+        run: moon update
+
+      - name: Format check
+        run: moon fmt --check
+
+      - name: Check with --deny-warn
+        run: moon check --deny-warn
+
+      - name: Build release (wasm-gc, wasm, js, native)
+        run: |
+          moon build --target wasm-gc --release --deny-warn
+          moon build --target wasm --release --deny-warn
+          moon build --target js --release --deny-warn
+          moon build --target native --release --deny-warn
+
+      - name: Run tests across all 4 targets
+        run: |
+          moon test --target wasm-gc --deny-warn
+          moon test --target wasm --deny-warn
+          moon test --target js --deny-warn
+          moon test --target native --deny-warn
+
+      - name: Run 3-scenario demo executable
+        run: moon run cmd/main
+
+      - name: Install official CUE v0.18.0 reference binary
+        run: |
+          curl -fsSL -o cue.tar.gz https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_linux_amd64.tar.gz
+          tar -xzf cue.tar.gz cue
+          chmod +x cue
+          ./cue version
+
+      - name: Run 50-case differential conformance suite vs official CUE v0.18.0
+        run: python3 scripts/diff_test.py --cue-bin ./cue
