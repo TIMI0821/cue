@@ -1,0 +1,5 @@
+// import {
+//   "TIMI0821/cue" @lib,
+// }
+
+pkgtype(kind: "executable")
