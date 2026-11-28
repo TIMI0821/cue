@@ -86,7 +86,7 @@ fn main {
 ///|
 fn run_demo() -> Unit {
   println("================================================================")
-  println("  TIMI0821/cue — Pure MoonBit CUE Value-Lattice Engine Demo")
+  println("  MoonCUE (TIMI0821/cue) — Pure MoonBit CUE Value-Lattice Demo")
   println("================================================================\n")
 
   // Scenario 1: Multi-environment microservice config unification

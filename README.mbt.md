@@ -1,10 +1,10 @@
-# `TIMI0821/cue`
+# MoonCUE (`TIMI0821/cue`)
 
 [![CI](https://github.com/TIMI0821/cue/actions/workflows/ci.yml/badge.svg)](https://github.com/TIMI0821/cue/actions/workflows/ci.yml)
 [![mooncakes.io](https://img.shields.io/badge/mooncakes.io-TIMI0821%2Fcue-purple)](https://mooncakes.io/docs/TIMI0821/cue)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-**Pure MoonBit implementation of the [CUE](https://cuelang.org/) configuration language and Value-Lattice unification engine** — parser, lazy Vertex evaluator, RE2-compatible regex engine, schema validator (`vet`), JSON/YAML bidirectional interop, and differential conformance verified **50/50 against official Go CUE `v0.18.0`**.
+**MoonCUE — Pure MoonBit implementation of the [CUE](https://cuelang.org/) configuration language and Value-Lattice unification engine** — parser, lazy Vertex evaluator, RE2-compatible regex engine, schema validator (`vet`), JSON/YAML bidirectional interop, and differential conformance verified **50/50 against official Go CUE `v0.18.0`**.
 
 - **Zero external dependencies**: uses only `moonbitlang/core`, runs cleanly across `wasm-gc`, `wasm`, `js`, and `native` backends.
 - **Compiler verified**: `moonc v0.10.22+124d61d05` (`moon 0.1.20261119`), `moon check --deny-warn`, `moon fmt --check`, `moon test --deny-warn`.
@@ -12,7 +12,7 @@
 
 ---
 
-## Why `TIMI0821/cue` for MoonBit?
+## Why MoonCUE for MoonBit?
 
 In MoonBit's `mooncakes.io` registry (audited **2026-11-27**, 4,045 packages):
 - Configuration languages such as Jsonnet (`pangbit/moonjsonnet`), Dhall (`Charles67676767/MoonDhall`), Pkl (`mizchi/pkl`), HCL (`lenitain/hcl`), and KDL (`lenitain/kdl`) exist, **while CUE has 0 existing packages**.
