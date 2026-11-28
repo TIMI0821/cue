@@ -40,5 +40,5 @@
 - **对标版本与覆盖范围**：对标 **CUE Language Specification v0.18 Core**，覆盖词法（自动插逗号、SI 单位 `K`/`Ki`/`1.5K`、原始/多行字符串与 `\(expr)` 插值）、语法、RE2 正则边界（`=~`/`!~`）、值格统一（`&`/`|`/`*default`/边界化简与整数空隙矛盾 `int & >1 & <2`）、惰性 Vertex 求值（`#Definition` 闭合规则、`...` 开放、嵌套覆写、前向引用与循环检测、`for`/`if`/`let` 推导式、动态键与模式约束 `[pat]: T`）、内置函数与核心标准库（`uint8`..`uint64`、`len`/`close`/`and`/`or`/`div`/`mod`/`quo`/`rem`、`strings`/`list`/`math`）以及 JSON/YAML 双向互操作。
 - **明确边界**：本期不含 Go/CUE 远程模块拉取（`cue.mod/pkg`）及 `tool/` 外部命令工作流。
 - **可核查验证与交付**：
-  - 仓库已提供 3 场景可运行演示（`moon run cmd/main`）、24 组单测/边界测试（`wasm-gc`/`wasm`/`js`/`native` 均通过 `--deny-warn`）以及 **50 组官方 Go `cue v0.18.0` 自动化差分测试 Harness**（`scripts/diff_test.py`，已实现 **50/50 100% 一致**，并在开发过程中实际发现并修复了嵌套闭结构体覆写、紧边界非具体性、开放列表导出等 3 类语义偏差）。
-  - GitHub Actions CI 自动执行 `moon fmt --check`、`moon check --deny-warn`、四后端构建测试及官方 `cue v0.18.0` 差分回归，最终发布公开包至 `mooncakes.io` 并在独立项目中验证安装调用。
+  - 仓库已提供 3 场景可运行演示（`moon run cmd/main`）、30 组单测/边界/标准库测试（`wasm-gc`/`wasm`/`js`/`native` 四后端均通过 `--deny-warn`）以及 **50 组官方 Go `cue v0.18.0` 自动化差分测试 Harness**（`scripts/diff_test.py`，已实现 **50/50 100% 一致**，并在开发过程中实际发现并修复了嵌套闭结构体覆写、紧边界非具体性、开放列表导出等 3 类语义偏差）。
+  - GitHub Actions CI 自动执行 `moon fmt --check`、`moon check --deny-warn`、四后端构建测试及官方 `cue v0.18.0` 差分回归，已公开发布 `TIMI0821/cue` 至 `mooncakes.io` 并在独立项目中完成安装调用验证。

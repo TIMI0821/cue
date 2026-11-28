@@ -455,32 +455,120 @@ fn unquote_yaml_string(s : String) -> String {
 }
 
 ///|
-fn parse_yaml_scalar(s : String, line_no : Int32) -> Value raise CueError {
-  if s.has_prefix("[") || s.has_prefix("{") {
-    // Flow collection: valid JSON subset or CUE flow syntax
-    let json_try : Result[Value, CueError] = Ok(parse_json_value(s)) catch {
-      e => Err(e)
-    }
-    match json_try {
-      Ok(v) => return v
-      Err(_) => {
-        // Fallback: parse via CUE expression parser for unquoted keys/items
-        let expr_try : Result[Expr, CueError] = Ok(parse_expr_str(s)) catch {
-          e => Err(e)
-        }
-        match expr_try {
-          Ok(e) => {
-            let root = Scope::new(None, Map([]))
-            return eval_expr(e, root)
-          }
-          Err(_) =>
-            raise CueError::new(
-              YamlError,
-              "invalid flow collection '\{s}' at line \{line_no}",
-            )
-        }
+fn split_yaml_flow_items(inner : String) -> Array[String] raise CueError {
+  let chars = inner.to_array()
+  let items : Array[String] = []
+  let cur = StringBuilder()
+  let mut in_single = false
+  let mut in_double = false
+  let mut brace_depth = 0
+  let mut brack_depth = 0
+  for i = 0; i < chars.length(); i = i + 1 {
+    let c = chars[i]
+    if c == '\'' && !in_double {
+      in_single = !in_single
+      cur.write_char(c)
+    } else if c == '"' && !in_single {
+      if i == 0 || chars[i - 1] != '\\' {
+        in_double = !in_double
       }
+      cur.write_char(c)
+    } else if !in_single && !in_double {
+      if c == '{' {
+        brace_depth += 1
+        cur.write_char(c)
+      } else if c == '}' {
+        brace_depth -= 1
+        cur.write_char(c)
+      } else if c == '[' {
+        brack_depth += 1
+        cur.write_char(c)
+      } else if c == ']' {
+        brack_depth -= 1
+        cur.write_char(c)
+      } else if c == ',' && brace_depth == 0 && brack_depth == 0 {
+        items.push(cur.to_string().trim().to_owned())
+        cur.reset()
+      } else {
+        cur.write_char(c)
+      }
+    } else {
+      cur.write_char(c)
     }
+  }
+  if in_single || in_double || brace_depth != 0 || brack_depth != 0 {
+    raise CueError::new(YamlError, "unterminated flow collection")
+  }
+  let tail = cur.to_string().trim().to_owned()
+  if !tail.is_empty() {
+    items.push(tail)
+  }
+  items
+}
+
+///|
+fn parse_yaml_scalar(s : String, line_no : Int32) -> Value raise CueError {
+  if s.has_prefix("[") {
+    if !s.has_suffix("]") {
+      raise CueError::new(
+        YamlError,
+        "unterminated flow sequence '\{s}' at line \{line_no}",
+      )
+    }
+    let inner = s
+      .clamped_view(start=1, end=s.length() - 1)
+      .to_owned()
+      .trim()
+      .to_owned()
+    if inner.is_empty() {
+      return VList({ elems: [], open_tail: None, })
+    }
+    let parts = split_yaml_flow_items(inner)
+    let elems : Array[Value] = []
+    for p in parts {
+      elems.push(parse_yaml_scalar(p, line_no))
+    }
+    return VList({ elems, open_tail: None, })
+  }
+  if s.has_prefix("{") {
+    if !s.has_suffix("}") {
+      raise CueError::new(
+        YamlError,
+        "unterminated flow mapping '\{s}' at line \{line_no}",
+      )
+    }
+    let inner = s
+      .clamped_view(start=1, end=s.length() - 1)
+      .to_owned()
+      .trim()
+      .to_owned()
+    if inner.is_empty() {
+      return VStruct(StructVal::empty())
+    }
+    let parts = split_yaml_flow_items(inner)
+    let fields : Array[StructField] = []
+    for p in parts {
+      let colon = find_yaml_colon(p)
+      if colon < 0 {
+        raise CueError::new(
+          YamlError,
+          "expected 'key: value' in flow mapping at line \{line_no}",
+        )
+      }
+      let k = unquote_yaml_string(
+        p.clamped_view(start=0, end=colon).to_owned().trim().to_owned(),
+      )
+      let v_str = p.clamped_view(start=colon + 1).to_owned().trim().to_owned()
+      let v = parse_yaml_scalar(v_str, line_no)
+      fields.push({
+        name: k,
+        value: v,
+        constraint: Regular,
+        is_definition: false,
+        is_hidden: false,
+      })
+    }
+    return VStruct({ fields, patterns: [], is_closed: false, embed: None, })
   }
   if (s.has_prefix("\"") && s.has_suffix("\"")) ||
     (s.has_prefix("'") && s.has_suffix("'")) {

@@ -1,5 +1,7 @@
 # `TIMI0821/cue`
 
+[![CI](https://github.com/TIMI0821/cue/actions/workflows/ci.yml/badge.svg)](https://github.com/TIMI0821/cue/actions/workflows/ci.yml)
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-TIMI0821%2Fcue-purple)](https://mooncakes.io/docs/TIMI0821/cue)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 **Pure MoonBit implementation of the [CUE](https://cuelang.org/) configuration language and Value-Lattice unification engine** — parser, lazy Vertex evaluator, RE2-compatible regex engine, schema validator (`vet`), JSON/YAML bidirectional interop, and differential conformance verified **50/50 against official Go CUE `v0.18.0`**.
@@ -163,7 +165,7 @@ python3 scripts/diff_test.py --cue-bin /path/to/cue
 ```
 
 Latest verified result:
-- **Unit, White-box, Black-box & Edge Tests**: `24/24` passed across `wasm-gc`, `wasm`, `js` (and `native` in GitHub Actions CI).
+- **Unit, White-box, Black-box & Edge Tests**: `30/30` passed across `wasm-gc`, `wasm`, `js`, and `native` (in GitHub Actions CI).
 - **Differential Conformance vs Official Go `cue v0.18.0`**: **`50/50`** (`42/42` `export` cases + `8/8` `vet` JSON interop cases).
 - Real discrepancies caught and fixed by the differential harness during development:
   1. Nested closed-definition override (`#App & { db: port: 6432 }`) falsely closing the open override conjunct;
