@@ -360,7 +360,7 @@ close({
 
 def find_cue_bin(explicit):
     if explicit:
-        return explicit
+        return os.path.abspath(explicit) if os.path.exists(explicit) else explicit
     local_win = os.path.join(os.path.dirname(__file__), "..", ".tools", "cue.exe")
     if os.path.exists(local_win):
         return os.path.abspath(local_win)
