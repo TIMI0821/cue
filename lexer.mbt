@@ -798,6 +798,13 @@ fn Lexer::scan_string_or_bytes(
                 current.write_char(Int32::unsafe_to_char(code))
               }
               'x' => {
+                if !is_bytes {
+                  raise CueError::new(
+                    LexError,
+                    "hexadecimal escape '\\x' is only allowed in bytes literals",
+                    span=Some(Span::new(start, self.position())),
+                  )
+                }
                 let code = self.scan_hex_escape(2, start)
                 current.write_char(Int32::unsafe_to_char(code))
               }

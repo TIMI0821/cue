@@ -671,7 +671,14 @@ fn unify_disj_val(disjuncts : Array[Disjunct], other : Value) -> Value {
             is_default: d.is_default || nd.is_default,
           })
         }
-      _ => push_disjunct(out, { value: u, is_default: d.is_default, })
+      _ =>
+        if u.has_error() {
+          for e in u.errors() {
+            errs.push(e)
+          }
+        } else {
+          push_disjunct(out, { value: u, is_default: d.is_default, })
+        }
     }
   }
   finalize_disjunction(out, errs)
@@ -697,7 +704,14 @@ fn unify_disj_disj(da : Array[Disjunct], db : Array[Disjunct]) -> Value {
               is_default: is_def && nd.is_default,
             })
           }
-        _ => push_disjunct(out, { value: u, is_default: is_def, })
+        _ =>
+          if u.has_error() {
+            for e in u.errors() {
+              errs.push(e)
+            }
+          } else {
+            push_disjunct(out, { value: u, is_default: is_def, })
+          }
       }
     }
   }
