@@ -20,8 +20,18 @@ jobs:
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
-      - name: Show toolchain version
-        run: moon version --all
+      - name: Verify toolchain version (moonc >= 1.0.0-rc1)
+        run: |
+          moon version --all
+          python3 -c '
+          import re, subprocess, sys
+          out = subprocess.check_output(["moon", "version", "--all"], text=True)
+          m = re.search(r"moonc\s+v?(\d+)\.(\d+)\.(\d+)", out)
+          assert m, f"Could not parse moonc version from:\n{out}"
+          ver = tuple(int(x) for x in m.groups())
+          print(f"Detected moonc version: {ver}")
+          assert ver >= (1, 0, 0), f"moonc must be >= 1.0.0-rc1, got {ver}"
+          '
 
       - name: Update registry index
         run: moon update
@@ -46,8 +56,10 @@ jobs:
           moon test --target js --deny-warn
           moon test --target native --deny-warn
 
-      - name: Run 3-scenario demo executable
-        run: moon run cmd/main
+      - name: Run minimal quickstart example and 3-scenario CLI demo
+        run: |
+          moon run examples/quickstart
+          moon run cmd/main
 
       - name: Install official CUE v0.18.0 reference binary
         run: |
@@ -56,5 +68,5 @@ jobs:
           chmod +x cue
           ./cue version
 
-      - name: Run 50-case differential conformance suite vs official CUE v0.18.0
+      - name: Run 66-case differential conformance suite vs official CUE v0.18.0
         run: python3 scripts/diff_test.py --cue-bin ./cue

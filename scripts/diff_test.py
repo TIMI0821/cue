@@ -306,6 +306,125 @@ p: uint16 & 65535
     ("predeclared_uint8_overflow_fail", """
 b: uint8 & 256
 """),
+    # 41. Discriminated struct disjunction (tagged union)
+    ("discriminated_struct_disjunction_ok", """
+#Circle: {
+    kind:   "circle"
+    radius: number & >0
+}
+#Rect: {
+    kind: "rect"
+    w:    number & >0
+    h:    number & >0
+}
+#Shape: #Circle | #Rect
+s1: #Shape & { kind: "circle", radius: 5 }
+s2: #Shape & { kind: "rect", w: 3, h: 4 }
+"""),
+    # 42. Discriminated struct disjunction violation
+    ("discriminated_struct_disjunction_fail", """
+#Circle: { kind: "circle", radius: number & >0 }
+#Rect:   { kind: "rect", w: number & >0, h: number & >0 }
+#Shape:  #Circle | #Rect
+bad:     #Shape & { kind: "circle", radius: -2 }
+"""),
+    # 43. Discriminated struct unknown field rejected by closed branch
+    ("discriminated_struct_extra_field_fail", """
+#Circle: { kind: "circle", radius: number & >0 }
+#Rect:   { kind: "rect", w: number & >0, h: number & >0 }
+#Shape:  #Circle | #Rect
+bad:     #Shape & { kind: "circle", radius: 5, w: 10 }
+"""),
+    # 44. encoding/json Marshal, Unmarshal, Valid, Validate
+    ("stdlib_encoding_json", r"""
+import "encoding/json"
+#Item: { id: int & >0, name: string }
+m: json.Marshal({ a: 1, b: "ok" })
+u: json.Unmarshal("{\"id\": 7, \"name\": \"moon\"}")
+v1: json.Valid("{\"ok\":true}")
+v2: json.Valid("{bad")
+chk: json.Validate("{\"id\": 3, \"name\": \"cue\"}", #Item)
+"""),
+    # 45. encoding/json Validate failure on invalid payload
+    ("stdlib_encoding_json_validate_fail", r"""
+import "encoding/json"
+#Item: { id: int & >0 }
+chk: json.Validate("{\"id\": -1}", #Item)
+"""),
+    # 46. Extended strings stdlib (TrimPrefix, TrimSuffix, Replace, Count)
+    ("stdlib_strings_extended", """
+import "strings"
+a: strings.TrimPrefix("v1.2.3", "v")
+b: strings.TrimSuffix("demo.cue", ".cue")
+c: strings.Replace("a-b-c-d", "-", "_", 2)
+d: strings.Replace("a-b-c", "-", "/", -1)
+e: strings.Count("banana", "an")
+"""),
+    # 47. Extended list stdlib (SortStrings, Take, Drop)
+    ("stdlib_list_extended", """
+import "list"
+s: list.SortStrings(["zebra", "apple", "mango"])
+t: list.Take([1, 2, 3, 4], 2)
+d: list.Drop([1, 2, 3, 4], 2)
+"""),
+    # 48. struct.MinFields and struct.MaxFields
+    ("stdlib_struct_fields", """
+import "struct"
+a: struct.MinFields({ x: 1, y: 2 }, 2)
+b: struct.MaxFields({ x: 1, y: 2 }, 1)
+c: struct.MaxFields({ x: 1, _h: 2, #D: { z: int } }, 1)
+"""),
+    # 49. Nested comprehensions with let clause
+    ("nested_comp_with_let", """
+matrix: [
+    for i in [1, 2] {
+        let base = i * 10
+        [for j in [1, 2, 3] { base + j }]
+    },
+]
+"""),
+    # 50. Struct iteration comprehension
+    ("struct_iteration_comp", """
+input: {
+    alpha: 10
+    beta:  20
+}
+scaled: {
+    for k, v in input {
+        "\\(k)_x2": v * 2
+    }
+}
+"""),
+    # 51. Unicode escape in string & hex escape in bytes
+    ("unicode_and_bytes_escapes", r"""
+cn: "\u4e2d\u6587"
+raw: '\x41\x42'
+"""),
+    # 51b. Hex escape rejected in string literal per CUE spec
+    ("hex_escape_in_string_fail", r"""
+bad: "\x41"
+"""),
+    # 52. Bytes literal exports as RFC 4648 Base64
+    ("bytes_base64_export", """
+raw: 'hello'
+"""),
+    # 53. Boolean short-circuiting and logical operators
+    ("boolean_logic", """
+a: true && !false
+b: false || (5 > 3 && 3 <= 3)
+c: "abc" =~ "^a" && "abc" !~ "^z"
+"""),
+    # 54. Negative numbers and float arithmetic
+    ("negative_float_math", """
+a: -10 + 3
+b: -2.5 * 4
+c: 10 / 4
+"""),
+    # 55. Disjunction-disjunction intersection
+    ("disjunction_intersection", """
+a: ("x" | "y") & ("y" | "z")
+b: (*1 | 2) & (2 | *3)
+"""),
 ]
 
 VET_JSON_CASES = [

@@ -4,10 +4,10 @@
 [![mooncakes.io](https://img.shields.io/badge/mooncakes.io-TIMI0821%2Fcue-purple)](https://mooncakes.io/docs/TIMI0821/cue)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-**MoonCUE — Pure MoonBit implementation of the [CUE](https://cuelang.org/) configuration language and Value-Lattice unification engine** — parser, lazy Vertex evaluator, RE2-compatible regex engine, schema validator (`vet`), JSON/YAML bidirectional interop, and differential conformance verified **50/50 against official Go CUE `v0.18.0`**.
+**MoonCUE — Pure MoonBit implementation of the [CUE](https://cuelang.org/) configuration language and Value-Lattice unification engine** — parser, lazy Vertex evaluator, RE2-compatible regex engine, discriminated struct disjunctions, schema validator (`vet`), JSON/YAML bidirectional interop, and differential conformance verified **66/66 against official Go CUE `v0.18.0`**.
 
 - **Zero external dependencies**: uses only `moonbitlang/core`, runs cleanly across `wasm-gc`, `wasm`, `js`, and `native` backends.
-- **Compiler verified**: `moonc v0.10.22+124d61d05` (`moon 0.1.20261119`), `moon check --deny-warn`, `moon fmt --check`, `moon test --deny-warn`.
+- **Compiler verified**: `moonc v1.0.0-rc1+3c0520448` (`moon 0.1.20261126`), `moon check --deny-warn`, `moon fmt --check`, `moon test --deny-warn`.
 - **Repository**: <https://github.com/TIMI0821/cue>
 
 ---
@@ -98,9 +98,15 @@ assert_false(@cue.subsumes(narrow, wide))
 
 ---
 
-## Runnable 3-Scenario Demo & CLI
+## Runnable Examples & CLI
 
-Run the built-in demonstration covering (1) multi-environment microservice config unification, (2) Order API JSON/YAML validation with multi-error diagnostics, and (3) AI Agent structured tool-call contract validation:
+Run the minimal quickstart example ([`examples/quickstart/main.mbt`](examples/quickstart/main.mbt)):
+
+```sh
+moon run examples/quickstart
+```
+
+Run the built-in 3-scenario demonstration covering (1) multi-environment microservice config unification, (2) Order API JSON/YAML validation with multi-error diagnostics, and (3) AI Agent structured tool-call contract validation:
 
 ```sh
 moon run cmd/main
@@ -132,12 +138,12 @@ Expected output:
 | Pure MoonBit Thompson NFA RE2 Regex Engine (`=~`, `!~`) | [`regex.mbt`](regex.mbt) | `regex_wbtest.mbt`, `diff_test.py` |
 | Value Lattice & Unification (`_`, `_|_`, `&`, `|`, `*default`, bounds, integer gap contradiction `int & >1 & <2`, closed structs, open lists, `subsumes`) | [`value.mbt`](value.mbt), [`unify.mbt`](unify.mbt) | `lattice_wbtest.mbt`, `diff_test.py` |
 | Lazy Vertex Evaluator (structural merging before sibling ref resolution, forward refs, cycle detection, `for`/`if`/`let` comprehensions, `close()`, `...`) | [`eval.mbt`](eval.mbt) | `eval_wbtest.mbt`, `edge_cases_test.mbt`, `diff_test.py` |
-| Builtins & Core Stdlib (`uint8`..`uint64`, `int8`..`int64`, `len`, `close`, `and`, `or`, `div`/`mod`/`quo`/`rem`, `strings.*`, `list.*`, `math.*`) | [`builtins.mbt`](builtins.mbt) | `eval_wbtest.mbt`, `diff_test.py` |
+| Builtins & Core Stdlib (`uint8`..`uint64`, `int8`..`int64`, `len`, `close`, `and`, `or`, `div`/`mod`/`quo`/`rem`, `strings.*`, `list.*`, `math.*`, `struct.*`, `encoding/json.*`) | [`builtins.mbt`](builtins.mbt) | `builtins_and_stdlib_test.mbt`, `stdlib_and_polymorphic_test.mbt`, `diff_test.py` |
 | Bidirectional JSON & YAML Interop (`export_json`, `export_yaml_string`, `vet_json`, `validate_json`, `vet_yaml`, `validate_yaml`) | [`export.mbt`](export.mbt), [`yaml.mbt`](yaml.mbt), [`cue.mbt`](cue.mbt) | `cue_test.mbt`, `edge_cases_test.mbt`, `diff_test.py` |
 
 ### Explicit Scope Boundaries
-- Covers **CUE Language Specification v0.18 Core** single- and multi-file unification, schema validation, and JSON/YAML export.
-- Intentionally out of scope for v0.1.0: Go/CUE registry module fetching (`cue.mod/pkg`), `tool/` external OS command workflows, and full Go stdlib packages beyond `strings`, `list`, and `math`.
+- Covers **CUE Language Specification v0.18 Core** single- and multi-file unification, discriminated struct disjunctions, schema validation, and JSON/YAML export.
+- Intentionally out of scope for v0.2.0: Go/CUE registry module fetching (`cue.mod/pkg`), `tool/` external OS command workflows, and Go stdlib packages beyond `strings`, `list`, `math`, `struct`, and `encoding/json`.
 
 ---
 
@@ -155,22 +161,24 @@ moon build --target js --release --deny-warn
 moon test --target wasm-gc --deny-warn
 moon test --target wasm --deny-warn
 moon test --target js --deny-warn
+moon run examples/quickstart
 moon run cmd/main
 ```
 
-Run the **50-case differential conformance harness** directly against the official Go `cue v0.18.0` binary (requires `cue` on `PATH` or `--cue-bin` and Node.js):
+Run the **66-case differential conformance harness** directly against the official Go `cue v0.18.0` binary (requires `cue` on `PATH` or `--cue-bin` and Node.js):
 
 ```sh
 python3 scripts/diff_test.py --cue-bin /path/to/cue
 ```
 
-Latest verified result:
-- **Unit, White-box, Black-box & Edge Tests**: `30/30` passed across `wasm-gc`, `wasm`, `js`, and `native` (in GitHub Actions CI).
-- **Differential Conformance vs Official Go `cue v0.18.0`**: **`50/50`** (`42/42` `export` cases + `8/8` `vet` JSON interop cases).
+Latest verified result (on `moonc v1.0.0-rc1+3c0520448`):
+- **Unit, White-box, Black-box & Edge Tests**: `33/33` passed across `wasm-gc`, `wasm`, `js`, and `native` (in GitHub Actions CI).
+- **Differential Conformance vs Official Go `cue v0.18.0`**: **`66/66`** (`58/58` `export` cases + `8/8` `vet` JSON interop cases).
 - Real discrepancies caught and fixed by the differential harness during development:
   1. Nested closed-definition override (`#App & { db: port: 6432 }`) falsely closing the open override conjunct;
   2. Tight numeric bounds (`>=5 & <=5`) remaining non-concrete until supplied a concrete value per CUE v0.18;
-  3. Open-list export (`[1, ...int]` -> `[1]`) and CUE v0.11+ removal of infix `mod`/`div` and list `+`/`*` in favor of `list.Concat`/`list.Repeat`.
+  3. Open-list export (`[1, ...int]` -> `[1]`) and CUE v0.11+ removal of infix `mod`/`div` and list `+`/`*` in favor of `list.Concat`/`list.Repeat`;
+  4. Pruning failed struct disjunct branches (`has_error()`) for discriminated struct unions (`#Circle | #Rect`) and rejecting `\x` hex escapes in non-bytes string literals.
 
 ---
 

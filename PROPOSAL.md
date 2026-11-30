@@ -5,7 +5,7 @@
 - **项目名称**：MoonCUE：CUE 配置与值格统一引擎的 MoonBit 实现
 - **参赛者**：TIMI0821
 - **GitHub 仓库链接**：https://github.com/TIMI0821/cue
-- **Mooncakes.io 公开包**：https://mooncakes.io/docs/TIMI0821/cue （包名 `TIMI0821/cue`，v0.1.1）
+- **Mooncakes.io 公开包**：https://mooncakes.io/docs/TIMI0821/cue （包名 `TIMI0821/cue`，v0.2.0）
 - **项目方向**：MoonBit 通用配置与契约校验基础库 / 数据处理基础设施
 - **项目来源类型**：原创项目（独立纯 MoonBit 实现，参考 CUE 官方语言规范并与官方 Go 参考实现做语义对拍）
 
@@ -26,9 +26,9 @@ MoonCUE 在 MoonBit 生态中从零实现了 [CUE](https://cuelang.org/)（v0.18
 - **完整词法与语法解析**：支持自动插逗号（ASI）、SI 数量单位（`K`/`Ki`/`1.5K`）、十六/八/二进制字面量、原始字符串（`#"..."#`）、多行字符串、字符串插值（`\(expr)`）、`#Definition`、`_hidden`、可选 `?`、必选 `!`、动态键 `(expr):`、模式约束 `[pat]:` 与 `for`/`if`/`let` 推导式；
 - **纯 MoonBit RE2 正则引擎**：内置线性时间 Thompson NFA 正则实现，原生支持 `=~` 与 `!~` 约束，杜绝回溯爆炸；
 - **值格统一引擎**：实现 `unify`（`&`/`|`/`*default`/边界化简/整数空隙矛盾 `int & >1 & <2`/闭结构体与开放列表）与格蕴含判定 `subsumes`；
-- **惰性 Vertex 求值器**：先做结构化合取合并再解析同级引用（支持嵌套覆写与插值联动）、前向引用、循环依赖检测及核心内置/标准库（`uint8`~`uint64`、`len`/`close`/`and`/`or`/`div`/`mod`/`quo`/`rem`、`strings.*`/`list.*`/`math.*`）；
+- **惰性 Vertex 求值器**：先做结构化合取合并再解析同级引用（支持嵌套覆写、插值联动与标签联合结构体析取 `#Circle | #Rect`）、前向引用、循环依赖检测及核心内置/标准库（`uint8`~`uint64`、`len`/`close`/`and`/`or`/`div`/`mod`/`quo`/`rem`、`strings.*`/`list.*`/`math.*`/`struct.*`/`encoding/json.*`）；
 - **双向 JSON / YAML 互操作与统一入口**：提供 `eval`、`eval_all`、`export_json`、`export_yaml_string`、`vet`、`vet_json`、`validate_json`、`vet_yaml`、`validate_yaml` 与 `export_unified_json`；
-- **完整测试与参考对拍闭环**：提供 3 场景可运行演示（`moon run cmd/main`）、30 组四后端单元/边界/标准库回归测试，以及与官方 Go `cue v0.18.0` 对照的 50 组自动化差分测试（`scripts/diff_test.py`，已实现 50/50 一致并通过 GitHub Actions CI）。
+- **完整测试与参考对拍闭环**：基于 `moonc v1.0.0-rc1` 验证，提供最小可运行示例（`moon run examples/quickstart`）与 3 场景 CLI 演示（`moon run cmd/main`）、33 组四后端单元/边界/标准库回归测试，以及与官方 Go `cue v0.18.0` 对照的 66 组自动化差分测试（`scripts/diff_test.py`，已实现 66/66 一致并通过 GitHub Actions CI）。
 
 ## 原创与参考说明
 
