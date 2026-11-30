@@ -310,6 +310,8 @@ pub fn eval_stdlib_call(
     "strings" => eval_strings_pkg(func_name, args, span)
     "list" => eval_list_pkg(func_name, args, span)
     "math" => eval_math_pkg(func_name, args, span)
+    "struct" => eval_struct_pkg(func_name, args, span)
+    "encoding/json" => eval_encoding_json_pkg(func_name, args, span)
     _ =>
       Value::bottom(
         EvalError,
@@ -498,6 +500,104 @@ fn eval_strings_pkg(
           Value::bottom(
             EvalError,
             "strings.Join expects 2 arguments",
+            span=Some(span),
+          )
+      }
+    "TrimPrefix" =>
+      match args {
+        [a, b] =>
+          match (resolve_default_shallow(a), resolve_default_shallow(b)) {
+            (VString(s), VString(pref)) =>
+              if !pref.is_empty() && s.has_prefix(pref) {
+                VString(s.clamped_view(start=pref.length()).to_owned())
+              } else {
+                VString(s)
+              }
+            _ =>
+              Value::bottom(
+                EvalError,
+                "strings.TrimPrefix expects (string, string)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "strings.TrimPrefix expects 2 arguments",
+            span=Some(span),
+          )
+      }
+    "TrimSuffix" =>
+      match args {
+        [a, b] =>
+          match (resolve_default_shallow(a), resolve_default_shallow(b)) {
+            (VString(s), VString(suf)) =>
+              if !suf.is_empty() && s.has_suffix(suf) {
+                VString(
+                  s
+                  .clamped_view(start=0, end=s.length() - suf.length())
+                  .to_owned(),
+                )
+              } else {
+                VString(s)
+              }
+            _ =>
+              Value::bottom(
+                EvalError,
+                "strings.TrimSuffix expects (string, string)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "strings.TrimSuffix expects 2 arguments",
+            span=Some(span),
+          )
+      }
+    "Replace" =>
+      match args {
+        [a, b, c, d] =>
+          match
+            (
+              resolve_default_shallow(a),
+              resolve_default_shallow(b),
+              resolve_default_shallow(c),
+              resolve_default_shallow(d),
+            ) {
+            (VString(s), VString(old), VString(new_s), VInt(n)) =>
+              VString(string_replace_n(s, old, new_s, n.to_int()))
+            _ =>
+              Value::bottom(
+                EvalError,
+                "strings.Replace expects (string, string, string, int)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "strings.Replace expects 4 arguments",
+            span=Some(span),
+          )
+      }
+    "Count" =>
+      match args {
+        [a, b] =>
+          match (resolve_default_shallow(a), resolve_default_shallow(b)) {
+            (VString(s), VString(sub)) =>
+              VInt(string_count_substr(s, sub).to_int64())
+            _ =>
+              Value::bottom(
+                EvalError,
+                "strings.Count expects (string, string)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "strings.Count expects 2 arguments",
             span=Some(span),
           )
       }
@@ -717,6 +817,116 @@ fn eval_list_pkg(func_name : String, args : Array[Value], span : Span) -> Value 
             span=Some(span),
           )
       }
+    "SortStrings" =>
+      match args {
+        [a] =>
+          match resolve_default_shallow(a) {
+            VList(l) => {
+              let strs : Array[String] = []
+              for item in l.elems {
+                match resolve_default_shallow(item) {
+                  VString(s) => strs.push(s)
+                  _ =>
+                    return Value::bottom(
+                      EvalError,
+                      "list.SortStrings expects list of strings",
+                      span=Some(span),
+                    )
+                }
+              }
+              strs.sort()
+              let elems : Array[Value] = []
+              for s in strs {
+                elems.push(VString(s))
+              }
+              VList({ elems, open_tail: None, })
+            }
+            _ =>
+              Value::bottom(
+                EvalError,
+                "list.SortStrings expects (list)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "list.SortStrings expects 1 argument",
+            span=Some(span),
+          )
+      }
+    "Take" =>
+      match args {
+        [a, b] =>
+          match (resolve_default_shallow(a), resolve_default_shallow(b)) {
+            (VList(l), VInt(n)) => {
+              if n < 0L {
+                return Value::bottom(
+                  EvalError,
+                  "list.Take count must be non-negative",
+                  span=Some(span),
+                )
+              }
+              let k = n.to_int()
+              let lim = if k < l.elems.length() { k } else { l.elems.length() }
+              let out : Array[Value] = []
+              for i = 0; i < lim; i = i + 1 {
+                out.push(l.elems[i])
+              }
+              VList({ elems: out, open_tail: None, })
+            }
+            _ =>
+              Value::bottom(
+                EvalError,
+                "list.Take expects (list, int)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "list.Take expects 2 arguments",
+            span=Some(span),
+          )
+      }
+    "Drop" =>
+      match args {
+        [a, b] =>
+          match (resolve_default_shallow(a), resolve_default_shallow(b)) {
+            (VList(l), VInt(n)) => {
+              if n < 0L {
+                return Value::bottom(
+                  EvalError,
+                  "list.Drop count must be non-negative",
+                  span=Some(span),
+                )
+              }
+              let k = n.to_int()
+              let start = if k < l.elems.length() {
+                k
+              } else {
+                l.elems.length()
+              }
+              let out : Array[Value] = []
+              for i = start; i < l.elems.length(); i = i + 1 {
+                out.push(l.elems[i])
+              }
+              VList({ elems: out, open_tail: None, })
+            }
+            _ =>
+              Value::bottom(
+                EvalError,
+                "list.Drop expects (list, int)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "list.Drop expects 2 arguments",
+            span=Some(span),
+          )
+      }
     "Sum" =>
       match args {
         [a] =>
@@ -842,6 +1052,238 @@ fn eval_math_pkg(func_name : String, args : Array[Value], span : Span) -> Value 
         span=Some(span),
       )
   }
+}
+
+///|
+fn eval_struct_pkg(
+  func_name : String,
+  args : Array[Value],
+  span : Span,
+) -> Value {
+  match func_name {
+    "MinFields" =>
+      match args {
+        [a, b] =>
+          match (resolve_default_shallow(a), resolve_default_shallow(b)) {
+            (VStruct(s), VInt(n)) => {
+              let mut count = 0L
+              for f in s.fields {
+                if !f.is_definition && !f.is_hidden && f.constraint == Regular {
+                  count += 1L
+                }
+              }
+              VBool(count >= n)
+            }
+            _ =>
+              Value::bottom(
+                EvalError,
+                "struct.MinFields expects (struct, int)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "struct.MinFields expects 2 arguments",
+            span=Some(span),
+          )
+      }
+    "MaxFields" =>
+      match args {
+        [a, b] =>
+          match (resolve_default_shallow(a), resolve_default_shallow(b)) {
+            (VStruct(s), VInt(n)) => {
+              let mut count = 0L
+              for f in s.fields {
+                if !f.is_definition && !f.is_hidden && f.constraint == Regular {
+                  count += 1L
+                }
+              }
+              VBool(count <= n)
+            }
+            _ =>
+              Value::bottom(
+                EvalError,
+                "struct.MaxFields expects (struct, int)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "struct.MaxFields expects 2 arguments",
+            span=Some(span),
+          )
+      }
+    _ =>
+      Value::bottom(
+        EvalError,
+        "unknown function 'struct.\{func_name}'",
+        span=Some(span),
+      )
+  }
+}
+
+///|
+fn eval_encoding_json_pkg(
+  func_name : String,
+  args : Array[Value],
+  span : Span,
+) -> Value {
+  match func_name {
+    "Marshal" =>
+      match args {
+        [a] => {
+          let j_res : Result[Json, CueError] = Ok(value_to_json(a)) catch {
+            e => Err(e)
+          }
+          match j_res {
+            Ok(j) => VString(format_json(j, indent=0))
+            Err(e) => VBottom([e])
+          }
+        }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "json.Marshal expects 1 argument",
+            span=Some(span),
+          )
+      }
+    "Unmarshal" =>
+      match args {
+        [a] =>
+          match resolve_default_shallow(a) {
+            VString(s) => {
+              let v_res : Result[Value, CueError] = Ok(parse_json_value(s)) catch {
+                e => Err(e)
+              }
+              match v_res {
+                Ok(v) => v
+                Err(e) => VBottom([e])
+              }
+            }
+            _ =>
+              Value::bottom(
+                EvalError,
+                "json.Unmarshal expects (string)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "json.Unmarshal expects 1 argument",
+            span=Some(span),
+          )
+      }
+    "Valid" =>
+      match args {
+        [a] =>
+          match resolve_default_shallow(a) {
+            VString(s) => {
+              let v_res : Result[Value, CueError] = Ok(parse_json_value(s)) catch {
+                e => Err(e)
+              }
+              VBool(v_res is Ok(_))
+            }
+            _ =>
+              Value::bottom(
+                EvalError,
+                "json.Valid expects (string)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "json.Valid expects 1 argument",
+            span=Some(span),
+          )
+      }
+    "Validate" =>
+      match args {
+        [a, schema] =>
+          match resolve_default_shallow(a) {
+            VString(s) => {
+              let v_res : Result[Value, CueError] = Ok(parse_json_value(s)) catch {
+                e => Err(e)
+              }
+              match v_res {
+                Err(e) => VBottom([e])
+                Ok(data_val) => {
+                  let unified = unify(schema, data_val)
+                  let errs = collect_validation_errors(
+                    unified,
+                    require_concrete=true,
+                  )
+                  if errs.is_empty() {
+                    VBool(true)
+                  } else {
+                    VBottom(errs)
+                  }
+                }
+              }
+            }
+            _ =>
+              Value::bottom(
+                EvalError,
+                "json.Validate expects (string, schema)",
+                span=Some(span),
+              )
+          }
+        _ =>
+          Value::bottom(
+            EvalError,
+            "json.Validate expects 2 arguments",
+            span=Some(span),
+          )
+      }
+    _ =>
+      Value::bottom(
+        EvalError,
+        "unknown function 'encoding/json.\{func_name}'",
+        span=Some(span),
+      )
+  }
+}
+
+///|
+fn string_replace_n(
+  s : String,
+  old : String,
+  new_s : String,
+  n : Int32,
+) -> String {
+  if n == 0 || old.is_empty() {
+    return s
+  }
+  let parts = s.split(old).collect()
+  if parts.length() <= 1 {
+    return s
+  }
+  let buf = StringBuilder()
+  let mut replaced = 0
+  for i = 0; i < parts.length(); i = i + 1 {
+    if i > 0 {
+      if n < 0 || replaced < n {
+        buf.write_string(new_s)
+        replaced += 1
+      } else {
+        buf.write_string(old)
+      }
+    }
+    buf.write_string(parts[i].to_owned())
+  }
+  buf.to_string()
+}
+
+///|
+fn string_count_substr(s : String, sub : String) -> Int32 {
+  if sub.is_empty() {
+    return s.to_array().length() + 1
+  }
+  let parts = s.split(sub).collect()
+  parts.length() - 1
 }
 
 ///|
